@@ -1,0 +1,88 @@
+import express from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { RUGS } from './shared/rugs.mjs';
+import { ARTICLES } from './shared/articles.mjs';
+import { answerCuratorQuestion } from './shared/curatorEngine.mjs';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const distDir = path.join(__dirname, 'dist');
+
+const app = express();
+app.use(express.json({ limit: '32kb' }));
+
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+app.get('/api/health', (_req, res) => {
+  res.json({
+    status: 'ok',
+    rugs: RUGS.length,
+    articles: ARTICLES.length,
+  });
+});
+
+app.get('/api/rugs', (_req, res) => {
+  res.json({ rugs: RUGS });
+});
+
+app.get('/api/articles', (_req, res) => {
+  res.json({ articles: ARTICLES });
+});
+
+app.post('/api/curator', async (req, res) => {
+  try {
+    const rawMessage = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    if (!rawMessage) {
+      return res.status(400).json({ error: 'message is required' });
+    }
+    const locale = req.body?.locale === 'en' ? 'en' : 'tr';
+    const rugId = typeof req.body?.rugId === 'string' ? req.body.rugId : null;
+    const history = Array.isArray(req.body?.history) ? req.body.history.slice(-6) : [];
+
+    const result = await answerCuratorQuestion({
+      rugId,
+      locale,
+      message: rawMessage.slice(0, 600),
+      history,
+    });
+
+    return res.json(result);
+  } catch (err) {
+    console.error('Curator error:', err);
+    return res.status(500).json({ error: 'Curator service temporarily unavailable' });
+  }
+});
+
+app.use(
+  express.static(distDir, {
+    maxAge: '1h',
+    setHeaders(res, filePath) {
+      if (filePath.includes(`${path.sep}rugs${path.sep}`) || filePath.includes(`${path.sep}rooms${path.sep}`)) {
+        res.setHeader('Cache-Control', 'public, max-age=604800');
+      }
+    },
+  })
+);
+
+app.use((req, res, next) => {
+  if (req.method === 'GET' && !req.path.startsWith('/api/')) {
+    return res.sendFile(path.join(distDir, 'index.html'));
+  }
+  next();
+});
+
+const port = Number(process.env.PORT || 8080);
+const host = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
+
+if (process.argv[1] === __filename) {
+  app.listen(port, host, () => {
+    console.log(`Enjoy Istanbul Gallery listening on http://localhost:${port}`);
+  });
+}
+
+export default app;

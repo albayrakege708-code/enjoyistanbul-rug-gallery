@@ -1,0 +1,15 @@
+/.git/
+/.env
+/.env.*
+/src/
+/docs/
+/tests/
+/public/
+node_modules/.cache/
+/.cache/
+/.turbo/
+/coverage/
+*.map
+*.d.ts
+*.tsbuildinfo
+.DS_Store

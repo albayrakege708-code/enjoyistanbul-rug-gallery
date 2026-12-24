@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        var s = null;
+        try {
+          s = localStorage.getItem('color-scheme');
+        } catch (e) {}
+        var m = document.querySelector('meta[name="color-scheme"]');
+        if (m) m.content = s === 'light' || s === 'dark' ? s : 'light dark';
+        var resolved =
+          s === 'light' || s === 'dark'
+            ? s
+            : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+        document.documentElement.dataset.tour = resolved === 'dark' ? 'night' : 'day';
+      })();
+    </script>
+    <title>Enjoy Istanbul · 3D Halı Sanat Galerisi &amp; Arşivi</title>
+    <meta
+      name="description"
+      content="Sirkeci’deki Enjoy Istanbul koleksiyonunun el dokuma Anadolu halıları ve antik kilimlerini 3D sanat galerisinde gezin, büyüteçle dokuyu ve motifleri inceleyin."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
