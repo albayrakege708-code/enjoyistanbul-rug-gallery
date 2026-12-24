@@ -200,21 +200,31 @@ export function Gallery3D({
   const glideToRugRef = useRef<(rug: RugItem) => void>(() => {});
   const resetViewRef = useRef<() => void>(() => {});
   const refreshThemeTexturesRef = useRef<() => void>(() => {});
+  const sceneReadyRef = useRef(false);
+  const pendingFocusRef = useRef<string | null>(focusRugId);
+  const onFocusHandledRef = useRef(onFocusHandled);
+  pendingFocusRef.current = focusRugId;
+  onFocusHandledRef.current = onFocusHandled;
 
   useEffect(() => {
     setIsTouch(window.matchMedia('(pointer: coarse)').matches);
   }, []);
 
-  // Glide camera when navigating from Blog or Collection
+  // Glide camera when navigating from Blog or Collection (waits for scene ready)
   useEffect(() => {
     if (!focusRugId) return;
     const rug = rugs.find((r) => r.id === focusRugId);
-    if (rug) {
-      if (mode2D || webglFailed) {
-        onInspectRug(rug.id);
-      } else {
-        glideToRugRef.current(rug);
-      }
+    if (!rug) {
+      onFocusHandled();
+      return;
+    }
+    if (mode2D || webglFailed) {
+      onInspectRug(rug.id);
+      onFocusHandled();
+      return;
+    }
+    if (sceneReadyRef.current) {
+      glideToRugRef.current(rug);
       onFocusHandled();
     }
   }, [focusRugId, rugs, mode2D, webglFailed, onFocusHandled, onInspectRug]);
@@ -562,6 +572,14 @@ export function Gallery3D({
     resetViewRef.current = () => {
       startGlide(0, 12.6, 0, 0);
     };
+    sceneReadyRef.current = true;
+    if (pendingFocusRef.current) {
+      const pendingRug = rugs.find((r) => r.id === pendingFocusRef.current);
+      if (pendingRug) {
+        glideToRugRef.current(pendingRug);
+        onFocusHandledRef.current();
+      }
+    }
 
     const raycaster = new THREE.Raycaster();
     const ndc = new THREE.Vector2();
@@ -788,6 +806,7 @@ export function Gallery3D({
     syncRunning();
 
     return () => {
+      sceneReadyRef.current = false;
       running = false;
       cancelAnimationFrame(rafId);
       ro.disconnect();
@@ -889,7 +908,7 @@ export function Gallery3D({
       <div ref={canvasHostRef} className="gallery-canvas-wrap" />
 
       <div className="gallery-top-caption">
-        <div>
+        <div className="gallery-caption-card">
           <p className="gallery-eyebrow">{t.galleryWelcome}</p>
           <p className="gallery-hint">{isTouch ? t.galleryHintTouch : t.galleryHint}</p>
         </div>
@@ -935,7 +954,7 @@ export function Gallery3D({
               onClick={() => glideToRugRef.current(rug)}
             >
               <span className="dock-num">0{i + 1}</span>
-              <span>{rug.region[locale].split(',')[0]}</span>
+              <span>{rug.title[locale].split(' ')[0]}</span>
             </button>
           ))}
           <span className="dock-divider" aria-hidden="true" />
@@ -948,7 +967,13 @@ export function Gallery3D({
               onClick={() => glideToRugRef.current(rug)}
             >
               <span className="dock-num">0{i + 5}</span>
-              <span>{rug.region[locale].split(',')[0].split('·')[0].trim()}</span>
+              <span>
+                {rug.id === 'reyhanli-090144'
+                  ? locale === 'tr'
+                    ? 'Reyhanlı'
+                    : 'Reyhanlı'
+                  : rug.title[locale].split(' ')[0]}
+              </span>
             </button>
           ))}
         </div>

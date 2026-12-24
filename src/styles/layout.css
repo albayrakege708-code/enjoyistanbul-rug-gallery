@@ -203,12 +203,20 @@
   color: var(--accent-brass);
 }
 
+.gallery-caption-card {
+  padding: 0.6rem 0.95rem;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
 .gallery-hint {
-  margin: 0.35rem 0 0;
-  font-size: 0.76rem;
-  color: var(--ink-secondary);
-  max-width: 44ch;
-  text-shadow: 0 1px 12px var(--bg-canvas);
+  margin: 0.25rem 0 0;
+  font-size: 0.74rem;
+  color: var(--ink-primary);
+  opacity: 0.84;
+  max-width: 48ch;
 }
 
 .gallery-quick-actions {
