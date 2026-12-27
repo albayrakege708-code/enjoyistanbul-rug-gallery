@@ -1,4 +1,4 @@
-// Curated collection of 8 authentic Enjoy Istanbul rugs & kilims.
+// Curated collection of 10 authentic Enjoy Istanbul rugs & kilims distributed across 4 themed rooms.
 // Every SKU, measurement, price, image, and productUrl maps directly to www.enjoyistanbul.com.
 
 export const STORE_INFO = {
@@ -12,11 +12,14 @@ export const STORE_INFO = {
 };
 
 export const RUGS = [
+  // ---- ODA I: Anadolu Yörük Düğüm Odası ----
   {
     id: 'milas-260241',
     sku: '260241',
+    roomId: 'yoruk-chamber',
+    roomSlot: { wall: 'left', position: -3.2 },
     wing: 'knotted',
-    gallerySlot: { wall: 'left', z: -9.0, index: 0 },
+    gallerySlot: { wall: 'left', z: -3.2, index: 0 },
     category: 'carpet',
     region: { tr: 'Milas, Muğla · Ege', en: 'Milas, Muğla · Aegean' },
     title: { tr: 'Milas El Dokuma Yün Halı', en: 'Milas Hand-Knotted Wool Carpet' },
@@ -108,8 +111,10 @@ export const RUGS = [
   {
     id: 'dosemealti-261002',
     sku: '261002',
+    roomId: 'yoruk-chamber',
+    roomSlot: { wall: 'left', position: 3.0 },
     wing: 'knotted',
-    gallerySlot: { wall: 'left', z: -3.0, index: 1 },
+    gallerySlot: { wall: 'left', z: 3.0, index: 1 },
     category: 'carpet',
     region: { tr: 'Döşemealtı, Antalya · Akdeniz', en: 'Döşemealtı, Antalya · Mediterranean' },
     title: { tr: 'Döşemealtı Büyük Boy Yörük Halısı', en: 'Döşemealtı Large Yörük Carpet' },
@@ -201,8 +206,10 @@ export const RUGS = [
   {
     id: 'yagcibedir-260551',
     sku: '260551',
+    roomId: 'yoruk-chamber',
+    roomSlot: { wall: 'right', position: -0.2 },
     wing: 'knotted',
-    gallerySlot: { wall: 'left', z: 3.0, index: 2 },
+    gallerySlot: { wall: 'right', z: -0.2, index: 2 },
     category: 'carpet',
     region: { tr: 'Sındırgı, Balıkesir · Marmara/Ege', en: 'Sındırgı, Balıkesir · Western Anatolia' },
     title: { tr: 'Yağcıbedir Yörük Düğüm Halı', en: 'Yağcıbedir Yörük Knotted Rug' },
@@ -291,93 +298,15 @@ export const RUGS = [
       },
     ],
   },
-  {
-    id: 'kayseri-260090',
-    sku: '260090',
-    wing: 'knotted',
-    gallerySlot: { wall: 'left', z: 9.0, index: 3 },
-    category: 'carpet',
-    region: { tr: 'Kayseri · İç Anadolu', en: 'Kayseri · Central Anatolia' },
-    title: { tr: 'Kayseri Gül Desenli Salon Halısı', en: 'Kayseri All-Over Gül Salon Carpet' },
-    subtitle: {
-      tr: 'Fildişi zemin üzerinde simetrik madalyon dokulu zarif klasik',
-      en: 'Serene ivory classic with repeating octagonal medallions & fine floral lattice',
-    },
-    era: { tr: 'Vintage Atölye Dokuması', en: 'Vintage Workshop Weave' },
-    widthCm: 183,
-    heightCm: 287,
-    sizeLabel: '183 × 287 cm · 6.0 × 9.4 ft',
-    priceUsd: 2910,
-    weaveType: { tr: 'İnce Gördes (Türk) Düğümü', en: 'Fine Ghiordes (Turkish) Knot' },
-    material: { tr: 'Yüksek kalite yün hav, pamuk çözgü', en: 'Fine wool pile on cotton foundation' },
-    knotDensity: { tr: 'Yüksek sıklık · ~220.000 düğüm/m²', en: 'High workshop density · ~220,000 knots/m²' },
-    dyes: {
-      tr: 'Sıcak kum beji, okside kiremit, adaçayı ve kömür siyahı kontur',
-      en: 'Warm sand-ivory, muted terracotta, sage, and charcoal outlines',
-    },
-    palette: ['#E2D4BC', '#8A5240', '#6E6652', '#3B342D'],
-    image: '/rugs/kayseri.webp',
-    detailImage: '/rugs/kayseri-detail.webp',
-    productUrl: 'https://www.enjoyistanbul.com/kayseri-carpet-rug-6-0-x-9-4-ft-183-x-287-cm-260090',
-    story: {
-      tr: [
-        'Erciyes Dağı’nın eteklerindeki Kayseri, Osmanlı’dan günümüze Anadolu’nun en titiz atölye halıcılık merkezidir. Köylerdeki özgür doğaçlama desenlerin aksine Kayseri halıları, cetvelle çizilmiş gibi kusursuz bir simetri ve sakin renk harmonisi sunar.',
-        'Bu 183 × 287 cm salon halısı, geniş bir krem-kum zemini ritmik sekizgen gül motifleriyle doldurarak modern ve minimalist mimariye olağanüstü bir dinginlik getirir. Tek bir baskın göbek yerine tüm yüzeye yayılan desen, mobilya yerleşimini de tamamen özgür bırakır.',
-      ],
-      en: [
-        'At the foot of Mount Erciyes, Kayseri has long stood as Central Anatolia’s premier workshop weaving city. Where village rugs celebrate spontaneity, Kayseri carpets prize architectural precision, refined symmetry, and whisper-quiet palettes.',
-        'Measuring 183 × 287 cm, this all-over medallion composition drapes spacious living areas in soft ivory, muted rust, and stone-brown. Because no single central medallion dictates alignment, furniture can sit naturally anywhere across the field.',
-      ],
-    },
-    careTips: {
-      tr: 'Açık tonlu pamuk çözgüsü sayesinde formunu kusursuz korur; düzenli hav yönü süpürmesi ve yılda bir profesyonel kuru-köpük ya da doğal yıkama önerilir.',
-      en: 'Built on a crisp cotton foundation that lies perfectly flat; maintain with regular gentle vacuuming and specialist natural washing every few years.',
-    },
-    roomAdvice: {
-      tr: 'Minimalist beyaz/bej duvarlı modern salonlar, traverten yüzeyler ve doğal keten kanepeler için ideal, gözü dinlendiren lüks bir zemin parçasıdır.',
-      en: 'Effortlessly elevates calm architectural salons, limestone interiors, and pale linen sofas with restrained, timeless polish.',
-    },
-    motifs: [
-      {
-        id: 'kayseri-gul',
-        x: 0.44,
-        y: 0.36,
-        name: { tr: 'Sekizgen Gül Madalyonu', en: 'Octagonal Gül Repeat' },
-        symbol: { tr: 'Düzen & Sonsuzluk', en: 'Order & Continuity' },
-        meaning: {
-          tr: 'Tüm zemini kaplayan düzenli sekizgen gül sıraları, Türkmen ve Anadolu atölye geleneğinde zarif sürekliliği ve misafirperver düzeni simgeler.',
-          en: 'Repeating octagonal gül medallions across the field celebrate calm order, enduring tradition, and generous hospitality.',
-        },
-      },
-      {
-        id: 'kayseri-lattice',
-        x: 0.59,
-        y: 0.51,
-        name: { tr: 'Çapraz Çiçek Bağlantısı', en: 'Cross-Floral Connector' },
-        symbol: { tr: 'Aile Bağları', en: 'Interwoven Harmony' },
-        meaning: {
-          tr: 'Madalyonları birbirine bağlayan narin geometrik yıldız eksenleri, dokumaya mimari bir doku kazandırır ve birlik duygusunu pekiştirir.',
-          en: 'Delicate cross-star links bind each medallion to its neighbors, turning individual blooms into one cohesive architectural textile.',
-        },
-      },
-      {
-        id: 'kayseri-border',
-        x: 0.14,
-        y: 0.72,
-        name: { tr: 'Rozetli Çoklu Bordür', en: 'Rosette Main Border' },
-        symbol: { tr: 'Bahçe & Huzur', en: 'Enclosed Garden' },
-        meaning: {
-          tr: 'Üç ince koruma şeridi arasına alınan çiçek rozetli ana bordür, halının iç alanını huzurlu bir bahçe gibi çevreler.',
-          en: 'Framed by narrow guard stripes, the rhythmic rosette border encloses the carpet field like a quiet Ottoman courtyard garden.',
-        },
-      },
-    ],
-  },
+
+  // ---- ODA II: Saray & Atölye Salonu ----
   {
     id: 'mamluk-mmk0032',
     sku: 'MMK0032',
+    roomId: 'palace-salon',
+    roomSlot: { wall: 'left', position: -0.2 },
     wing: 'kilim',
-    gallerySlot: { wall: 'right', z: -9.0, index: 0 },
+    gallerySlot: { wall: 'left', z: -0.2, index: 0 },
     category: 'carpet',
     region: { tr: 'Memlük Geleneği · Doğu Mirası', en: 'Mamluk Tradition · Eastern Heritage' },
     title: { tr: 'Memlük Yıldız Madalyonlu Halı', en: 'Mamluk Star-Medallion Carpet' },
@@ -467,10 +396,98 @@ export const RUGS = [
     ],
   },
   {
+    id: 'kayseri-260090',
+    sku: '260090',
+    roomId: 'palace-salon',
+    roomSlot: { wall: 'right', position: -0.2 },
+    wing: 'knotted',
+    gallerySlot: { wall: 'right', z: -0.2, index: 1 },
+    category: 'carpet',
+    region: { tr: 'Kayseri · İç Anadolu', en: 'Kayseri · Central Anatolia' },
+    title: { tr: 'Kayseri Gül Desenli Salon Halısı', en: 'Kayseri All-Over Gül Salon Carpet' },
+    subtitle: {
+      tr: 'Fildişi zemin üzerinde simetrik madalyon dokulu zarif klasik',
+      en: 'Serene ivory classic with repeating octagonal medallions & fine floral lattice',
+    },
+    era: { tr: 'Vintage Atölye Dokuması', en: 'Vintage Workshop Weave' },
+    widthCm: 183,
+    heightCm: 287,
+    sizeLabel: '183 × 287 cm · 6.0 × 9.4 ft',
+    priceUsd: 2910,
+    weaveType: { tr: 'İnce Gördes (Türk) Düğümü', en: 'Fine Ghiordes (Turkish) Knot' },
+    material: { tr: 'Yüksek kalite yün hav, pamuk çözgü', en: 'Fine wool pile on cotton foundation' },
+    knotDensity: { tr: 'Yüksek sıklık · ~220.000 düğüm/m²', en: 'High workshop density · ~220,000 knots/m²' },
+    dyes: {
+      tr: 'Sıcak kum beji, okside kiremit, adaçayı ve kömür siyahı kontur',
+      en: 'Warm sand-ivory, muted terracotta, sage, and charcoal outlines',
+    },
+    palette: ['#E2D4BC', '#8A5240', '#6E6652', '#3B342D'],
+    image: '/rugs/kayseri.webp',
+    detailImage: '/rugs/kayseri-detail.webp',
+    productUrl: 'https://www.enjoyistanbul.com/kayseri-carpet-rug-6-0-x-9-4-ft-183-x-287-cm-260090',
+    story: {
+      tr: [
+        'Erciyes Dağı’nın eteklerindeki Kayseri, Osmanlı’dan günümüze Anadolu’nun en titiz atölye halıcılık merkezidir. Köylerdeki özgür doğaçlama desenlerin aksine Kayseri halıları, cetvelle çizilmiş gibi kusursuz bir simetri ve sakin renk harmonisi sunar.',
+        'Bu 183 × 287 cm salon halısı, geniş bir krem-kum zemini ritmik sekizgen gül motifleriyle doldurarak modern ve minimalist mimariye olağanüstü bir dinginlik getirir. Tek bir baskın göbek yerine tüm yüzeye yayılan desen, mobilya yerleşimini de tamamen özgür bırakır.',
+      ],
+      en: [
+        'At the foot of Mount Erciyes, Kayseri has long stood as Central Anatolia’s premier workshop weaving city. Where village rugs celebrate spontaneity, Kayseri carpets prize architectural precision, refined symmetry, and whisper-quiet palettes.',
+        'Measuring 183 × 287 cm, this all-over medallion composition drapes spacious living areas in soft ivory, muted rust, and stone-brown. Because no single central medallion dictates alignment, furniture can sit naturally anywhere across the field.',
+      ],
+    },
+    careTips: {
+      tr: 'Açık tonlu pamuk çözgüsü sayesinde formunu kusursuz korur; düzenli hav yönü süpürmesi ve yılda bir profesyonel kuru-köpük ya da doğal yıkama önerilir.',
+      en: 'Built on a crisp cotton foundation that lies perfectly flat; maintain with regular gentle vacuuming and specialist natural washing every few years.',
+    },
+    roomAdvice: {
+      tr: 'Minimalist beyaz/bej duvarlı modern salonlar, traverten yüzeyler ve doğal keten kanepeler için ideal, gözü dinlendiren lüks bir zemin parçasıdır.',
+      en: 'Effortlessly elevates calm architectural salons, limestone interiors, and pale linen sofas with restrained, timeless polish.',
+    },
+    motifs: [
+      {
+        id: 'kayseri-gul',
+        x: 0.44,
+        y: 0.36,
+        name: { tr: 'Sekizgen Gül Madalyonu', en: 'Octagonal Gül Repeat' },
+        symbol: { tr: 'Düzen & Sonsuzluk', en: 'Order & Continuity' },
+        meaning: {
+          tr: 'Tüm zemini kaplayan düzenli sekizgen gül sıraları, Türkmen ve Anadolu atölye geleneğinde zarif sürekliliği ve misafirperver düzeni simgeler.',
+          en: 'Repeating octagonal gül medallions across the field celebrate calm order, enduring tradition, and generous hospitality.',
+        },
+      },
+      {
+        id: 'kayseri-lattice',
+        x: 0.59,
+        y: 0.51,
+        name: { tr: 'Çapraz Çiçek Bağlantısı', en: 'Cross-Floral Connector' },
+        symbol: { tr: 'Aile Bağları', en: 'Interwoven Harmony' },
+        meaning: {
+          tr: 'Madalyonları birbirine bağlayan narin geometrik yıldız eksenleri, dokumaya mimari bir doku kazandırır ve birlik duygusunu pekiştirir.',
+          en: 'Delicate cross-star links bind each medallion to its neighbors, turning individual blooms into one cohesive architectural textile.',
+        },
+      },
+      {
+        id: 'kayseri-border',
+        x: 0.14,
+        y: 0.72,
+        name: { tr: 'Rozetli Çoklu Bordür', en: 'Rosette Main Border' },
+        symbol: { tr: 'Bahçe & Huzur', en: 'Enclosed Garden' },
+        meaning: {
+          tr: 'Üç ince koruma şeridi arasına alınan çiçek rozetli ana bordür, halının iç alanını huzurlu bir bahçe gibi çevreler.',
+          en: 'Framed by narrow guard stripes, the rhythmic rosette border encloses the carpet field like a quiet Ottoman courtyard garden.',
+        },
+      },
+    ],
+  },
+
+  // ---- ODA III: Antik & Göçebe Kilim Tonozu ----
+  {
     id: 'reyhanli-090144',
     sku: '090144',
+    roomId: 'kilim-vault',
+    roomSlot: { wall: 'left', position: -0.2 },
     wing: 'kilim',
-    gallerySlot: { wall: 'right', z: -3.0, index: 1 },
+    gallerySlot: { wall: 'left', z: -0.2, index: 0 },
     category: 'kilim',
     region: { tr: 'Reyhanlı, Hatay · Güney Anadolu', en: 'Reyhanlı, Hatay · Southern Anatolia' },
     title: { tr: 'Antik Reyhanlı Yörük Kilimi', en: 'Antique Reyhanlı Tribal Kilim' },
@@ -562,8 +579,10 @@ export const RUGS = [
   {
     id: 'fethiye-030514',
     sku: '030514',
+    roomId: 'kilim-vault',
+    roomSlot: { wall: 'right', position: -0.2 },
     wing: 'kilim',
-    gallerySlot: { wall: 'right', z: 3.0, index: 2 },
+    gallerySlot: { wall: 'right', z: -0.2, index: 1 },
     category: 'kilim',
     region: { tr: 'Fethiye, Muğla · Likya/Ege', en: 'Fethiye, Muğla · Lycian Aegean' },
     title: { tr: 'Fethiye Baklava Desenli Kilim', en: 'Fethiye Diamond-Lattice Kilim' },
@@ -641,11 +660,15 @@ export const RUGS = [
       },
     ],
   },
+
+  // ---- ODA IV: Doğu Yaylası & Kervansaray Odası ----
   {
     id: 'kars-220185',
     sku: '220185',
+    roomId: 'highland-han',
+    roomSlot: { wall: 'left', position: -3.2 },
     wing: 'kilim',
-    gallerySlot: { wall: 'right', z: 9.0, index: 3 },
+    gallerySlot: { wall: 'left', z: -3.2, index: 0 },
     category: 'kilim',
     region: { tr: 'Kars · Doğu Anadolu / Kafkas Eşiği', en: 'Kars · Eastern Anatolia / Caucasus' },
     title: { tr: 'Kars Abrash Minimalist Kilim', en: 'Kars Abrash Minimalist Kilim' },
@@ -734,8 +757,180 @@ export const RUGS = [
       },
     ],
   },
+  {
+    id: 'malatya-250758',
+    sku: '250758',
+    roomId: 'highland-han',
+    roomSlot: { wall: 'left', position: 3.0 },
+    wing: 'knotted',
+    gallerySlot: { wall: 'left', z: 3.0, index: 1 },
+    category: 'carpet',
+    region: { tr: 'Malatya · Doğu Anadolu', en: 'Malatya · Eastern Anatolia' },
+    title: { tr: 'Malatya Kök Kızıl Yolluk Halı', en: 'Malatya Madder Runner Carpet' },
+    subtitle: {
+      tr: 'Dörtlü çeyrek elmas madalyonlu, diyagonal çizgili bordürlü yolluk',
+      en: 'Rich crimson wool runner with four quartered medallions & barber-pole border',
+    },
+    era: { tr: 'Vintage Koleksiyon · Tek Parça', en: 'Vintage Collector Piece · Unique' },
+    widthCm: 98,
+    heightCm: 198,
+    sizeLabel: '98 × 198 cm · 3.2 × 6.5 ft',
+    priceUsd: 1800,
+    weaveType: { tr: 'Gördes (Türk) Çift Düğüm', en: 'Ghiordes (Turkish) Double Knot' },
+    material: { tr: 'Parlak Doğu Anadolu yünü hav & çözgü', en: 'Lustrous Eastern Anatolian wool on wool' },
+    knotDensity: { tr: 'Dolgun ve dayanıklı · ~135.000 düğüm/m²', en: 'Plush heirloom weave · ~135,000 knots/m²' },
+    dyes: {
+      tr: 'Yakut kök boya, gece laciverti, safran sarısı ve fildişi',
+      en: 'Deep madder ruby, midnight indigo, saffron gold, and ivory',
+    },
+    palette: ['#7F0D18', '#151A25', '#DFC99B', '#9E8534'],
+    image: '/rugs/malatya.webp',
+    detailImage: '/rugs/malatya-detail.webp',
+    productUrl: 'https://www.enjoyistanbul.com/malatya-carpet-rug-3-2-x-6-5-ft-250758',
+    story: {
+      tr: [
+        'Fırat havzasındaki Malatya yaylalarında dokunan halılar, koyu kızıl yakut zeminin üzerinde mücevher gibi parlayan çeyrek bölünmüş geometrik elmaslarıyla tanınır. Bu 98 × 198 cm form, ince koridorlar, okuma odaları ve taş nişler için mükemmel bir ölçü sunar.',
+        'En dikkat çekici ayrıntısı, dış bordürü saran diyagonal “berber direği” (şekerleme) şeritleridir; hareket ve ritim veren bu şeritler, Doğu Anadolu halılarında nazarı kırmaya yarayan kadim bir optik oyun olarak dokunur.',
+      ],
+      en: [
+        'From the Euphrates highlands of Malatya, this luminous runner showcases jewel-like quartered diamond medallions stacked down a velvety madder-ruby field. At 98 × 198 cm, it brings instant architectural warmth to hallways, libraries, and gallery alcoves.',
+        'Its outer frame bursts with diagonal barber-pole stripes—a classic Eastern Anatolian optical flourish historically woven to confuse stray glances and energize the composition.',
+      ],
+    },
+    careTips: {
+      tr: 'Yoğun kızıl yünü zamanla daha da derinleşir; yüksek geçişli koridorlarda kaymaz doğal keçe altlık kullanın ve yılda bir kez 180° çevirin.',
+      en: 'Its rich crimson pile deepens beautifully with age; place over a breathable non-slip felt pad in hallways and rotate annually for even wear.',
+    },
+    roomAdvice: {
+      tr: 'Koyu ceviz parke ve sıcak pirinç aplikler eşliğinde koridorları bir han galerisine dönüştürür; yatak kenarında da sıcak bir vurgu parçasıdır.',
+      en: 'Turns entry passages and bedside alcoves into intimate caravanserai galleries, especially paired with walnut floors and warm brass sconces.',
+    },
+    motifs: [
+      {
+        id: 'malatya-diamond',
+        x: 0.49,
+        y: 0.39,
+        name: { tr: 'Çeyrek Bölünmüş Göbek', en: 'Quartered Diamond Medallion' },
+        symbol: { tr: 'Dört Mevsim & Denge', en: 'Four Seasons & Balance' },
+        meaning: {
+          tr: 'Krem ve hardal sarısı olarak dört parçaya ayrılan merkez elmaslar, doğanın dört mevsimini ve dört unsurun uyumunu simgeler.',
+          en: 'Divided crisply into ivory, saffron, and dark umber quadrants, each medallion celebrates seasonal equilibrium and cyclical harmony.',
+        },
+      },
+      {
+        id: 'malatya-stripe',
+        x: 0.90,
+        y: 0.56,
+        name: { tr: 'Diyagonal Şeritli Bordür', en: 'Diagonal Barber-Pole Border' },
+        symbol: { tr: 'Nazar Kırıcı Ritim', en: 'Dynamic Protection' },
+        meaning: {
+          tr: 'Bordo, sarı, mavi ve krem çapraz çizgiler halının çevresinde kesintisiz bir akış yaratarak kem bakışları dağıtır.',
+          en: 'Alternating diagonal ribbons wrap the perimeter in perpetual motion, traditionally intended to scatter negative energy.',
+        },
+      },
+      {
+        id: 'malatya-rosette',
+        x: 0.33,
+        y: 0.46,
+        name: { tr: 'Sekiz Yapraklı Küçük Yıldız', en: 'Field Blossom Rosette' },
+        symbol: { tr: 'Sevinç & Bolluk', en: 'Joy & Prosperity' },
+        meaning: {
+          tr: 'Madalyon aralarına yerleşen minyatür çiçek rozetleri, sert geometrinin içine sıcak bir bahar dokunuşu getirir.',
+          en: 'Petite geometric rosettes nestled between the medallions soften the bold red ground with a quiet wish of abundance.',
+        },
+      },
+    ],
+  },
+  {
+    id: 'tulu-160145',
+    sku: '160145',
+    roomId: 'highland-han',
+    roomSlot: { wall: 'right', position: -0.2 },
+    wing: 'knotted',
+    gallerySlot: { wall: 'right', z: -0.2, index: 2 },
+    category: 'carpet',
+    region: { tr: 'Konya / Karapınar · Anadolu Yaylası', en: 'Konya / Karapınar · Anatolian Plateau' },
+    title: { tr: 'Tülü Uzun Havlı Yün Halı', en: 'Tülü Long-Pile Raw Wool Carpet' },
+    subtitle: {
+      tr: 'Boyasız dumanlı-boz yünün heykelsi ve minimal Anadolu dokusu',
+      en: 'Sculptural undyed smoky-taupe shaggy wool woven on traditional looms',
+    },
+    era: { tr: 'Geleneksel Yayla Dokuması · Tek Parça', en: 'Traditional Highland Weave · Unique' },
+    widthCm: 165,
+    heightCm: 285,
+    sizeLabel: '165 × 285 cm · 5.4 × 9.3 ft',
+    priceUsd: 3600,
+    weaveType: { tr: 'Uzun Havlı Tülü Düğüm', en: 'Long-Pile Tülü Knot Weave' },
+    material: { tr: '%100 Doğal Boyasız Anadolu Koyun Yünü', en: '100% Undyed Natural Anatolian Wool' },
+    knotDensity: { tr: 'Yüksek kabartmalı yumuşak post dokusu', en: 'Deep tactile shaggy wool pile' },
+    dyes: {
+      tr: 'Hiç boya kullanılmamış doğal dumanlı boz-kahve yün tonları',
+      en: 'Completely undyed natural smoky taupe & fleece charcoal variations',
+    },
+    palette: ['#5D544C', '#746B62', '#423B35', '#968D82'],
+    image: '/rugs/tulu.webp',
+    detailImage: '/rugs/tulu-detail.webp',
+    productUrl: 'https://www.enjoyistanbul.com/tulu-carpet-rug-5-4-x-9-3-ft-165-x-285-cm-160145',
+    story: {
+      tr: [
+        'Anadolu’nun sert kış geceleri için dokunan Tülü halıları, kaba posttan çok daha zarif, modern mimarinin ise en çok aradığı heykelsi tekstillerdendir. İç Anadolu yaylalarında doğal koyun yününün hiçbir boyaya girmeden, kendi dumanlı-boz tonuyla uzun havlı düğümlenmesinden doğar.',
+        '165 × 285 cm ölçüsü ve gözü dinlendiren monokrom derinliği sayesinde; zengin desenli yastıklar, İznik seramikleri ve antika bakır objelerin yanında muhteşem bir sessiz lüks fonu oluşturur.',
+      ],
+      en: [
+        'Originally woven across the Anatolian plateau as sumptuous winter bedding, Tülü rugs have become prized icons of quiet modern luxury. Crafted entirely from undyed natural fleece, every shimmering taupe and warm ash tone emerges straight from the highland flock.',
+        'Measuring 165 × 285 cm, its deep sculptural pile absorbs sound and anchors richly layered salons—acting as a tranquil architectural canvas beside hammered copper, Iznik glaze, and antique kilim cushions.',
+      ],
+    },
+    careTips: {
+      tr: 'Uzun havlı olduğu için döner fırçalı süpürge kullanmayın; hafifçe silkeleyip hav yönünde sade emişle temizleyin. Doğal lanolini lekelere karşı güçlü koruma sağlar.',
+      en: 'Never use a rotating beater bar on long-pile wool—use gentle suction or soft shaking outdoors. Natural sheep lanolin provides remarkable built-in stain resistance.',
+    },
+    roomAdvice: {
+      tr: 'Taş duvarlar, koyu ahşap mobilyalar ve mozaik fener ışığında inanılmaz bir dokunsal sıcaklık verir; çıplak ayakla yürünmek için tasarlanmış saf bir keyif parçasıdır.',
+      en: 'Radiates extraordinary tactile serenity under warm mosaic lantern light against stone plaster and dark walnut—pure barefoot luxury for lounges and bedrooms.',
+    },
+    motifs: [
+      {
+        id: 'tulu-fleece',
+        x: 0.48,
+        y: 0.34,
+        name: { tr: 'Doğal Lanolinli Uzun Hav', en: 'Natural High-Pile Fleece' },
+        symbol: { tr: 'Saf Toprak & Sıcaklık', en: 'Raw Earth & Shelter' },
+        meaning: {
+          tr: 'Koyunun kendi doğal tüy uzunluğunda kesilen ilmekler, hiçbir kimyasal işlemden geçmeden ısı yalıtımı ve bulut benzeri yumuşaklık sağlar.',
+          en: 'Left luxuriously long and loosely twisted, these pure wool fibers trap warmth naturally and shimmer softly under raking gallery light.',
+        },
+      },
+      {
+        id: 'tulu-abrash',
+        x: 0.64,
+        y: 0.62,
+        name: { tr: 'Boyasız Yün Ton Geçişi', en: 'Undyed Fleece Shift' },
+        symbol: { tr: 'Müdahalesiz Güzellik', en: 'Unscripted Nature' },
+        meaning: {
+          tr: 'Farklı yün yumaklarının yan yana gelmesiyle beliren ince kül ve sıcak taş geçişleri, her Tülü halısını dünyada tek kılar.',
+          en: 'Subtle bands of ash-grey, taupe, and deep peat appear naturally without a single drop of dye, giving each Tülü an organic painterly depth.',
+        },
+      },
+      {
+        id: 'tulu-selvedge',
+        x: 0.14,
+        y: 0.78,
+        name: { tr: 'Doğal Kırpımlı Kenar', en: 'Organic Hand-Finished Edge' },
+        symbol: { tr: 'Göçebe Dokuma Ruhu', en: 'Nomadic Craft' },
+        meaning: {
+          tr: 'Hafifçe dalgalı el bitimi kenar çizgisi, makine kusursuzluğunun aksine tezgâh başındaki ustanın canlı nefesini taşır.',
+          en: 'The gently undulating selvedge silhouette celebrates spontaneous handwork rather than rigid factory straightness.',
+        },
+      },
+    ],
+  },
 ];
 
 export function getRugById(id) {
   return RUGS.find((r) => r.id === id) ?? null;
+}
+
+export function getRugsByRoomId(roomId) {
+  return RUGS.filter((r) => r.roomId === roomId);
 }

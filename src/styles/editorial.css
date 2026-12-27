@@ -336,3 +336,622 @@
 .footer-links a:hover {
   color: var(--accent-brass);
 }
+
+/* ---- Rooms Directory (Odalar) ---- */
+.room-jump-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.75rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--border-hairline);
+  border-bottom: 1px solid var(--border-hairline);
+  margin-bottom: 3rem;
+}
+
+.room-jump-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  font-size: 0.76rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+  transition: color 0.2s ease;
+}
+
+.room-jump-link:hover {
+  color: var(--ink-primary);
+}
+
+.rooms-chapter-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5rem;
+}
+
+.room-chapter {
+  scroll-margin-top: calc(var(--header-h) + 1.5rem);
+  padding-bottom: 4.5rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.room-chapter:last-child {
+  border-bottom: none;
+  padding-bottom: 1rem;
+}
+
+.room-chapter-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: clamp(1.75rem, 4vw, 3.5rem);
+  align-items: center;
+  margin-bottom: 3rem;
+}
+
+.room-chapter-media {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-ambient);
+}
+
+.room-chapter-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.room-chapter-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 55%, rgba(12, 9, 7, 0.72) 100%);
+  pointer-events: none;
+}
+
+.room-code-tag {
+  position: absolute;
+  left: 1.1rem;
+  bottom: 1rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #f4ede0;
+}
+
+.room-palette-row {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.9rem;
+}
+
+.palette-chip {
+  width: 24px;
+  height: 6px;
+  border-radius: 1px;
+}
+
+.room-chapter-title {
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 3.2vw, 2.8rem);
+  font-weight: 400;
+  line-height: 1.08;
+  margin: 0 0 0.45rem;
+}
+
+.room-chapter-sub {
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+  color: var(--accent-brass);
+  letter-spacing: 0.02em;
+}
+
+.room-chapter-note {
+  margin: 0 0 1.2rem;
+  font-size: 0.94rem;
+  line-height: 1.72;
+  color: var(--ink-secondary);
+}
+
+.room-lighting-line {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--ink-primary);
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--border-hairline);
+  border-bottom: 1px solid var(--border-hairline);
+  margin-bottom: 1.15rem;
+}
+
+.room-detail-label {
+  font-size: 0.64rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent-brass);
+  display: block;
+  margin-bottom: 0.2rem;
+}
+
+.room-artifacts-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.artifact-link {
+  font-size: 0.78rem;
+  color: var(--ink-primary);
+  border-bottom: 1px solid var(--border-strong);
+  padding-bottom: 1px;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.artifact-link:hover {
+  color: var(--accent-brass);
+  border-bottom-color: var(--accent-brass);
+}
+
+.brass-rod-slim {
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(90deg, #5d4520, #d2ae6d 50%, #5d4520);
+}
+
+/* ---- Living Magazine (Dergi) ---- */
+.magazine-shell {
+  width: 100%;
+}
+
+.mag-cover {
+  position: relative;
+  min-height: min(82dvh, 720px);
+  display: flex;
+  align-items: flex-end;
+  padding: calc(var(--header-h) + 3rem) clamp(1.25rem, 4vw, 3.5rem) clamp(3rem, 6vw, 4.5rem);
+  overflow: hidden;
+  background: #0e0c0a;
+}
+
+.mag-cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mag-cover-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(14, 12, 10, 0.35) 0%,
+    rgba(14, 12, 10, 0.55) 48%,
+    rgba(14, 12, 10, 0.92) 100%
+  );
+}
+
+.mag-cover-content {
+  position: relative;
+  z-index: 2;
+  max-width: 1320px;
+  margin: 0 auto;
+  width: 100%;
+  color: #f4ede0;
+}
+
+.mag-masthead-line {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #d2ae6d;
+}
+
+.mag-cover-title {
+  font-family: var(--font-serif);
+  font-size: clamp(3rem, 6.8vw, 5.8rem);
+  font-weight: 400;
+  line-height: 0.98;
+  letter-spacing: 0.01em;
+  margin: 0.65rem 0 1rem;
+  color: #f4ede0;
+}
+
+.mag-cover-sub {
+  margin: 0 0 2rem;
+  max-width: 58ch;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: rgba(244, 237, 224, 0.85);
+}
+
+.mag-jump-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.85rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgba(244, 237, 224, 0.24);
+}
+
+.mag-jump-nav a {
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #f4ede0;
+  opacity: 0.85;
+  transition: opacity 0.2s ease, color 0.2s ease;
+}
+
+.mag-jump-nav a:hover {
+  opacity: 1;
+  color: #d2ae6d;
+}
+
+.mag-container {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 0 clamp(1.25rem, 4vw, 3.5rem) 5rem;
+}
+
+.mag-section {
+  padding: clamp(3.5rem, 6vw, 5.5rem) 0;
+  border-bottom: 1px solid var(--border-hairline);
+  scroll-margin-top: calc(var(--header-h) + 1rem);
+}
+
+.mag-section:last-child {
+  border-bottom: none;
+}
+
+.mag-section-title {
+  font-family: var(--font-serif);
+  font-size: clamp(2.1rem, 3.8vw, 3.2rem);
+  font-weight: 400;
+  line-height: 1.08;
+  margin: 0.45rem 0 1.4rem;
+}
+
+.mag-curator-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: clamp(2rem, 5vw, 4.5rem);
+  align-items: center;
+}
+
+.mag-curator-media img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  box-shadow: var(--shadow-ambient);
+}
+
+.mag-body-p {
+  font-size: 0.98rem;
+  line-height: 1.8;
+  color: var(--ink-primary);
+  margin: 0 0 1.15rem;
+}
+
+.drop-cap-para::first-letter {
+  font-family: var(--font-serif);
+  font-size: 3.4rem;
+  line-height: 0.85;
+  float: left;
+  padding-right: 0.55rem;
+  padding-top: 0.15rem;
+  color: var(--accent-brass);
+}
+
+.mag-signature {
+  margin-top: 2rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.mag-signature-name {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.95rem;
+  color: var(--ink-primary);
+}
+
+.mag-signature-role {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-brass);
+}
+
+.mag-rules-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 2.25rem 2rem;
+  margin-top: 2rem;
+}
+
+.mag-rule-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border-strong);
+}
+
+.mag-rule-num {
+  font-family: var(--font-serif);
+  font-size: 1.65rem;
+  color: var(--accent-brass);
+  margin-bottom: 0.5rem;
+}
+
+.mag-rule-title {
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  font-weight: 500;
+  margin: 0 0 0.55rem;
+}
+
+.mag-rule-body {
+  font-size: 0.86rem;
+  line-height: 1.65;
+  color: var(--ink-secondary);
+  margin: 0 0 1rem;
+  flex: 1;
+}
+
+/* Interactive Root-Dye Atlas */
+.mag-dye-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: center;
+  margin-bottom: 2.25rem;
+}
+
+.mag-dye-photo img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  box-shadow: var(--shadow-ambient);
+}
+
+.dye-swatch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.75rem;
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--border-hairline);
+  border-bottom: 1px solid var(--border-hairline);
+  margin-bottom: 2.25rem;
+}
+
+.dye-swatch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.4rem 0;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-secondary);
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.dye-swatch-btn[aria-selected='true'] {
+  color: var(--ink-primary);
+  border-bottom-color: var(--accent-brass);
+}
+
+.dye-disc {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  flex-shrink: 0;
+}
+
+.dye-swatch-name {
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dye-detail-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 2.5rem;
+  padding: 2rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+}
+
+.dye-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.dye-disc-lg {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-ambient);
+}
+
+.dye-detail-head h3 {
+  font-family: var(--font-serif);
+  font-size: 1.85rem;
+  font-weight: 500;
+  margin: 0;
+}
+
+.dye-latin {
+  font-style: italic;
+  font-size: 0.85rem;
+  color: var(--accent-brass);
+}
+
+.dye-source-line {
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  margin: 0 0 1rem;
+}
+
+.dye-linked-rugs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0.9rem;
+  margin-top: 0.75rem;
+}
+
+.dye-rug-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  text-align: left;
+  transition: border-color 0.2s ease;
+}
+
+.dye-rug-chip:hover {
+  border-color: var(--accent-brass);
+}
+
+.dye-rug-chip img {
+  width: 48px;
+  height: 62px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.dye-rug-chip span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.78rem;
+}
+
+.dye-rug-chip small {
+  font-size: 0.68rem;
+  color: var(--accent-brass);
+}
+
+/* Visual Motif Lexicon */
+.motif-lexicon-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border-hairline);
+  border: 1px solid var(--border-hairline);
+}
+
+.motif-lexicon-card {
+  display: flex;
+  flex-direction: column;
+  padding: 2rem;
+  background: var(--bg-canvas);
+}
+
+.motif-svg-frame {
+  width: 68px;
+  height: 68px;
+  color: var(--accent-brass);
+  margin-bottom: 1.2rem;
+}
+
+.motif-archetype {
+  font-size: 0.65rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.motif-card-title {
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  font-weight: 500;
+  margin: 0.25rem 0 0.6rem;
+}
+
+.motif-card-desc {
+  font-size: 0.86rem;
+  line-height: 1.65;
+  color: var(--ink-secondary);
+  margin: 0 0 1.25rem;
+}
+
+/* Featured Lead Essay */
+.mag-featured-essay {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  padding-bottom: 2.5rem;
+  border-bottom: 1px solid var(--border-hairline);
+  cursor: pointer;
+}
+
+.mag-featured-img {
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+
+.mag-featured-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.7s var(--ease-museum);
+}
+
+.mag-featured-essay:hover .mag-featured-img img {
+  transform: scale(1.03);
+}
+
+.mag-featured-copy h3 {
+  font-family: var(--font-serif);
+  font-size: clamp(1.85rem, 3vw, 2.55rem);
+  font-weight: 400;
+  line-height: 1.12;
+  margin: 0.5rem 0 0.85rem;
+}
+
+.mag-featured-copy p {
+  font-size: 0.94rem;
+  line-height: 1.7;
+  color: var(--ink-secondary);
+  margin: 0 0 1.25rem;
+}
+
+@media (max-width: 960px) {
+  .room-chapter-hero,
+  .mag-curator-spread,
+  .mag-dye-header,
+  .dye-detail-panel,
+  .mag-featured-essay {
+    grid-template-columns: 1fr;
+  }
+  .motif-lexicon-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .motif-lexicon-grid {
+    grid-template-columns: 1fr;
+  }
+}
+

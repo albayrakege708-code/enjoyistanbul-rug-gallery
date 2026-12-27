@@ -111,15 +111,15 @@ function buildLocalCuratorReply({ rug, locale, message }) {
     if (intents.has('compare')) {
       parts.push(
         isEn
-          ? `Our gallery presents two wings: four Anatolian knotted pile carpets (Milas, Döşemealtı, Yağcıbedir, Kayseri) and four kilim & Eastern heritage pieces (Mamluk, Antique Reyhanlı, Fethiye, Kars). Knotted carpets offer plush pile and structural weight, while flat-weave kilims are lighter, supple, and often reversible.`
-          : `Galerimiz iki kanattan oluşur: Anadolu Düğüm Halıları (Milas, Döşemealtı, Yağcıbedir, Kayseri) ve Kilim & Doğu Mirası (Memlük, Antik Reyhanlı, Fethiye, Kars). Düğüm halılar yumuşak havlı ve dolgun; düz dokuma kilimler ise hafif, esnek ve çoğu zaman çift yüzlüdür.`
+          ? `Our gallery spans four regional chambers: Room I — Anatolian Yörük Knotted Chamber (Milas, Döşemealtı, Yağcıbedir), Room II — Palace & Bedesten Salon (Mamluk, Kayseri), Room III — Antique & Tribal Kilim Vault (Reyhanlı, Fethiye), and Room IV — Highland & Caravanserai Atelier (Kars, Malatya, Tülü).`
+          : `Galerimiz dört ayrı yöresel odadan oluşur: Oda I — Anadolu Yörük Düğüm Odası (Milas, Döşemealtı, Yağcıbedir), Oda II — Saray & Atölye Salonu (Memlük, Kayseri), Oda III — Antik & Göçebe Kilim Tonozu (Reyhanlı, Fethiye) ve Oda IV — Doğu Yaylası & Kervansaray Odası (Kars, Malatya, Tülü).`
       );
     }
     if (intents.has('room')) {
       parts.push(
         isEn
-          ? `For light travertine or pale oak rooms, the calm ivory Kayseri (#260090), sunlit Milas (#260241), or earthy Fethiye kilim (#030514) harmonize effortlessly. For dramatic contrast, the midnight-indigo Yağcıbedir (#260551) or deep espresso Kars kilim (#220185) read like floor sculpture.`
-          : `Açık traverten veya soluk meşe zeminlerde dingin Kayseri (#260090), sıcak kiremitli Milas (#260241) ve Fethiye kilimi (#030514) kusursuz uyum sağlar. Daha çarpıcı bir kontrast ararsanız gece laciverti Yağcıbedir (#260551) ya da koyu espresso Kars kilimi (#220185) mekâna heykelsi bir odak katar.`
+          ? `For light travertine or pale oak rooms, the calm ivory Kayseri (#260090), sunlit Milas (#260241), sculptural undyed Tülü (#160145), or earthy Fethiye kilim (#030514) harmonize effortlessly. For dramatic contrast, the midnight-indigo Yağcıbedir (#260551), crimson Malatya (#250758), or espresso Kars kilim (#220185) anchor the room like sculpture.`
+          : `Açık traverten veya soluk meşe zeminlerde dingin Kayseri (#260090), sıcak kiremitli Milas (#260241), boyasız uzun havlı Tülü (#160145) ve Fethiye kilimi (#030514) kusursuz uyum sağlar. Daha dramatik bir kontrast ararsanız gece laciverti Yağcıbedir (#260551), kök kızıl Malatya (#250758) ya da koyu espresso Kars kilimi (#220185) mekâna heykelsi bir odak katar.`
       );
     }
     if (intents.has('store')) {

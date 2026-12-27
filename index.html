@@ -3,28 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark" />
     <script>
       (function () {
         var s = null;
         try {
           s = localStorage.getItem('color-scheme');
         } catch (e) {}
+        // Option A default: warm historic han / Kapalıçarşı Night Tour on first visit
+        var resolved = s === 'light' || s === 'dark' ? s : 'dark';
         var m = document.querySelector('meta[name="color-scheme"]');
-        if (m) m.content = s === 'light' || s === 'dark' ? s : 'light dark';
-        var resolved =
-          s === 'light' || s === 'dark'
-            ? s
-            : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-              ? 'dark'
-              : 'light';
+        if (m) m.content = resolved;
         document.documentElement.dataset.tour = resolved === 'dark' ? 'night' : 'day';
       })();
     </script>
     <title>Enjoy Istanbul · 3D Halı Sanat Galerisi &amp; Arşivi</title>
     <meta
       name="description"
-      content="Sirkeci’deki Enjoy Istanbul koleksiyonunun el dokuma Anadolu halıları ve antik kilimlerini 3D sanat galerisinde gezin, büyüteçle dokuyu ve motifleri inceleyin."
+      content="Sirkeci’deki Enjoy Istanbul koleksiyonunun el dokuma Anadolu halıları ve antik kilimlerini 4 farklı tarihi 3D odada gezin, büyüteçle dokuyu ve motifleri inceleyin."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

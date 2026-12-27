@@ -45,3 +45,23 @@ test('answerCuratorQuestion highlights Hakan Bey escalation on pricing or dissat
   assert.ok(enRes.reply.includes('Conservation & Care'));
   assert.ok(enRes.escalation.whatsappUrl.includes('905362621799'));
 });
+
+test('answerCuratorQuestion supports Malatya (#250758) and Tülü (#160145) in TR and EN', async () => {
+  const malatyaTr = await answerCuratorQuestion({
+    rugId: 'malatya-250758',
+    locale: 'tr',
+    message: 'Malatya yolluğunun motifleri ve kökeni nedir?',
+  });
+  assert.ok(malatyaTr.reply.includes('Çeyrek Bölünmüş Göbek') || malatyaTr.reply.includes('Malatya'));
+  assert.ok(decodeURIComponent(malatyaTr.escalation.whatsappUrl).includes('#250758'));
+
+  const tuluEn = await answerCuratorQuestion({
+    rugId: 'tulu-160145',
+    locale: 'en',
+    message: 'Is this Tülü dyed naturally? Can I speak to Hakan Bey about shipping?',
+  });
+  assert.ok(tuluEn.reply.length > 30);
+  assert.ok(decodeURIComponent(tuluEn.escalation.whatsappUrl).includes('#160145'));
+  assert.equal(tuluEn.shouldHighlightEscalation, true);
+});
+

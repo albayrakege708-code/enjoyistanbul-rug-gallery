@@ -383,6 +383,72 @@
   border-bottom-color: var(--accent-brass);
 }
 
+.dock-room-btn {
+  padding: 0.36rem 0.65rem;
+  font-size: 0.69rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  border: 1px solid transparent;
+  transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.dock-room-btn:hover {
+  color: var(--ink-primary);
+}
+
+.dock-room-btn[aria-current='true'] {
+  color: var(--ink-primary);
+  border-color: var(--accent-brass);
+  background: var(--accent-brass-soft);
+}
+
+/* Architectural Room Transition Veil */
+.room-transition-veil {
+  position: absolute;
+  inset: var(--header-h) 0 0 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0e0c0a;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s var(--ease-museum);
+}
+
+.room-transition-veil.is-active {
+  opacity: 0.94;
+}
+
+.room-transition-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.45rem;
+  padding: 1.5rem;
+}
+
+.room-transition-eyebrow {
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #d2ae6d;
+}
+
+.room-transition-title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.85rem, 3.6vw, 2.9rem);
+  font-weight: 400;
+  color: #f4ede0;
+}
+
+.portal-prompt {
+  border-color: var(--accent-brass);
+}
+
 .dock-num {
   font-family: var(--font-serif);
   font-size: 0.85rem;
@@ -422,13 +488,29 @@
   margin: 0.25rem 0 0;
 }
 
-.corridor-wing-title {
+.corridor-room-block {
   max-width: 1280px;
-  margin: 2.5rem auto 1.25rem;
-  font-size: 0.72rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--accent-brass);
+  margin: 0 auto 3.5rem;
+}
+
+.corridor-wing-header {
+  margin: 2.5rem auto 1.35rem;
+  border-bottom: 1px solid var(--border-hairline);
+  padding-bottom: 0.7rem;
+}
+
+.corridor-wing-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  font-weight: 400;
+  color: var(--ink-primary);
+}
+
+.corridor-wing-sub {
+  margin: 0.25rem 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
 }
 
 .corridor-wall-grid {

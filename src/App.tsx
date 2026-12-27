@@ -1,26 +1,36 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ROOMS } from '../shared/rooms.mjs';
 import { RUGS, STORE_INFO } from '../shared/rugs.mjs';
-import { ARTICLES } from '../shared/articles.mjs';
-import type { BlogArticle, Locale, RugItem, TourMode, ViewTab } from './types';
+import { ARTICLES, CURATOR_LETTER, DYE_ATLAS, MOTIF_LEXICON } from '../shared/articles.mjs';
+import type {
+  BlogArticle,
+  CuratorLetter,
+  DyeEntry,
+  Locale,
+  MotifLexiconEntry,
+  RoomItem,
+  RugItem,
+  TourMode,
+  ViewTab,
+} from './types';
 import { tLocale } from './i18n';
 import { Gallery3D } from './components/Gallery3D';
 import { RugStudioModal } from './components/RugStudioModal';
-import { CollectionGrid } from './components/CollectionGrid';
-import { BlogView } from './components/BlogView';
+import { RoomsDirectory } from './components/RoomsDirectory';
+import { MagazineView } from './components/MagazineView';
 
 function resolveCurrentScheme(): 'light' | 'dark' {
   const meta = document.querySelector('meta[name="color-scheme"]')?.getAttribute('content');
   if (meta === 'light' || meta === 'dark') return meta;
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return 'dark'; // Option A default: rich historic han Night Tour
 }
 
-function applyScheme(scheme: 'light' | 'dark' | null): TourMode {
+function applyScheme(scheme: 'light' | 'dark'): TourMode {
   const meta = document.querySelector('meta[name="color-scheme"]');
   if (meta) {
-    meta.setAttribute('content', scheme ?? 'light dark');
+    meta.setAttribute('content', scheme);
   }
-  const resolved = scheme ?? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  const tour: TourMode = resolved === 'dark' ? 'night' : 'day';
+  const tour: TourMode = scheme === 'dark' ? 'night' : 'day';
   document.documentElement.dataset.tour = tour;
   return tour;
 }
@@ -38,11 +48,16 @@ export function App() {
     resolveCurrentScheme() === 'dark' ? 'night' : 'day'
   );
   const [view, setView] = useState<ViewTab>('gallery');
+  const [activeRoomId, setActiveRoomId] = useState<string>((ROOMS as RoomItem[])[0].id);
   const [activeRugId, setActiveRugId] = useState<string | null>(null);
   const [focusRugId, setFocusRugId] = useState<string | null>(null);
 
+  const rooms = ROOMS as RoomItem[];
   const rugs = RUGS as RugItem[];
   const articles = ARTICLES as BlogArticle[];
+  const curatorLetter = CURATOR_LETTER as CuratorLetter;
+  const dyeAtlas = DYE_ATLAS as DyeEntry[];
+  const motifLexicon = MOTIF_LEXICON as MotifLexiconEntry[];
   const t = tLocale(locale);
 
   useEffect(() => {
@@ -55,26 +70,15 @@ export function App() {
   }, [locale]);
 
   useEffect(() => {
-    // Sync color-scheme changes across browser tabs & OS changes when following system
+    // Sync explicit color-scheme changes across tabs
     const onStorage = (e: StorageEvent) => {
       if (e.key === 'color-scheme') {
-        const val = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : null;
+        const val = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'dark';
         setTourMode(applyScheme(val));
       }
     };
-    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
-    const onMedia = () => {
-      const metaVal = document.querySelector('meta[name="color-scheme"]')?.getAttribute('content');
-      if (metaVal === 'light dark') {
-        setTourMode(applyScheme(null));
-      }
-    };
     window.addEventListener('storage', onStorage);
-    mq?.addEventListener?.('change', onMedia);
-    return () => {
-      window.removeEventListener('storage', onStorage);
-      mq?.removeEventListener?.('change', onMedia);
-    };
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   // Conditional Popover polyfill only when unsupported
@@ -85,32 +89,37 @@ export function App() {
     }
   }, []);
 
-  // Modern Web Guidance two-state toggle semantics: Day Tour / Night Tour
+  // Modern Web Guidance two-state toggle semantics: Gece Turu (default) <-> Gündüz Turu
   const toggleTourMode = useCallback(() => {
     const currentlyDark = resolveCurrentScheme() === 'dark';
     const target: 'light' | 'dark' = currentlyDark ? 'light' : 'dark';
-    const sysPref: 'light' | 'dark' = window.matchMedia?.('(prefers-color-scheme: dark)').matches
-      ? 'dark'
-      : 'light';
-
     try {
-      if (target === sysPref) {
-        localStorage.removeItem('color-scheme');
-        setTourMode(applyScheme(null));
-      } else {
-        localStorage.setItem('color-scheme', target);
-        setTourMode(applyScheme(target));
-      }
+      localStorage.setItem('color-scheme', target);
     } catch {
-      setTourMode(applyScheme(target));
+      // ignore storage errors
     }
+    setTourMode(applyScheme(target));
   }, []);
 
-  const handleVisitInGallery = useCallback((rugId: string) => {
+  const handleEnterRoom = useCallback((roomId: string) => {
+    setFocusRugId(null);
     setActiveRugId(null);
+    setActiveRoomId(roomId);
     setView('gallery');
-    setFocusRugId(rugId);
+    window.scrollTo({ top: 0 });
   }, []);
+
+  const handleVisitInGallery = useCallback(
+    (rugId: string) => {
+      const rug = rugs.find((r) => r.id === rugId);
+      setActiveRugId(null);
+      if (rug) setActiveRoomId(rug.roomId);
+      setView('gallery');
+      setFocusRugId(rugId);
+      window.scrollTo({ top: 0 });
+    },
+    [rugs]
+  );
 
   const handleInspectRug = useCallback((rugId: string) => {
     setActiveRugId(rugId);
@@ -145,24 +154,24 @@ export function App() {
           <button
             type="button"
             className="nav-link"
-            aria-current={view === 'collection' ? 'page' : undefined}
+            aria-current={view === 'rooms' ? 'page' : undefined}
             onClick={() => {
-              setView('collection');
+              setView('rooms');
               window.scrollTo({ top: 0 });
             }}
           >
-            {t.navCollection}
+            {t.navRooms}
           </button>
           <button
             type="button"
             className="nav-link"
-            aria-current={view === 'blog' ? 'page' : undefined}
+            aria-current={view === 'magazine' ? 'page' : undefined}
             onClick={() => {
-              setView('blog');
+              setView('magazine');
               window.scrollTo({ top: 0 });
             }}
           >
-            {t.navBlog}
+            {t.navMagazine}
           </button>
         </nav>
 
@@ -252,6 +261,9 @@ export function App() {
       <main style={{ flex: 1 }}>
         {view === 'gallery' && (
           <Gallery3D
+            rooms={rooms}
+            activeRoomId={activeRoomId}
+            onChangeRoom={setActiveRoomId}
             rugs={rugs}
             locale={locale}
             tourMode={tourMode}
@@ -262,18 +274,23 @@ export function App() {
           />
         )}
 
-        {view === 'collection' && (
-          <CollectionGrid
+        {view === 'rooms' && (
+          <RoomsDirectory
+            rooms={rooms}
             rugs={rugs}
             locale={locale}
+            onEnterRoom={handleEnterRoom}
             onVisitInGallery={handleVisitInGallery}
             onInspectRug={handleInspectRug}
           />
         )}
 
-        {view === 'blog' && (
-          <BlogView
+        {view === 'magazine' && (
+          <MagazineView
             articles={articles}
+            curatorLetter={curatorLetter}
+            dyeAtlas={dyeAtlas}
+            motifLexicon={motifLexicon}
             rugs={rugs}
             locale={locale}
             onVisitInGallery={handleVisitInGallery}

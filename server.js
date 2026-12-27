@@ -1,8 +1,9 @@
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ROOMS } from './shared/rooms.mjs';
 import { RUGS } from './shared/rugs.mjs';
-import { ARTICLES } from './shared/articles.mjs';
+import { ARTICLES, CURATOR_LETTER, DYE_ATLAS, MOTIF_LEXICON } from './shared/articles.mjs';
 import { answerCuratorQuestion } from './shared/curatorEngine.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -21,9 +22,14 @@ app.use((_req, res, next) => {
 app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
+    rooms: ROOMS.length,
     rugs: RUGS.length,
     articles: ARTICLES.length,
   });
+});
+
+app.get('/api/rooms', (_req, res) => {
+  res.json({ rooms: ROOMS });
 });
 
 app.get('/api/rugs', (_req, res) => {
@@ -31,7 +37,12 @@ app.get('/api/rugs', (_req, res) => {
 });
 
 app.get('/api/articles', (_req, res) => {
-  res.json({ articles: ARTICLES });
+  res.json({
+    articles: ARTICLES,
+    curatorLetter: CURATOR_LETTER,
+    dyeAtlas: DYE_ATLAS,
+    motifLexicon: MOTIF_LEXICON,
+  });
 });
 
 app.post('/api/curator', async (req, res) => {
@@ -62,7 +73,11 @@ app.use(
   express.static(distDir, {
     maxAge: '1h',
     setHeaders(res, filePath) {
-      if (filePath.includes(`${path.sep}rugs${path.sep}`) || filePath.includes(`${path.sep}rooms${path.sep}`)) {
+      if (
+        filePath.includes(`${path.sep}rugs${path.sep}`) ||
+        filePath.includes(`${path.sep}rooms${path.sep}`) ||
+        filePath.includes(`${path.sep}editorial${path.sep}`)
+      ) {
         res.setHeader('Cache-Control', 'public, max-age=604800');
       }
     },
