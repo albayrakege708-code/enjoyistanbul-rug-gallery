@@ -1,0 +1,646 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { useFrame, useThree } from '@react-three/fiber';
+import { MeshReflectorMaterial } from '@react-three/drei';
+import {
+  Bloom,
+  BrightnessContrast,
+  EffectComposer,
+  HueSaturation,
+  SMAA,
+  SSAO,
+  ToneMapping,
+  Vignette,
+} from '@react-three/postprocessing';
+import { BlendFunction, ToneMappingMode } from 'postprocessing';
+import type { Locale, RoomItem, RugItem, TourMode } from '../types';
+import {
+  loadDracoGLB,
+  loadGalleryEnvironmentHDR,
+  loadLightmapKTX2,
+  loadPBRSet,
+  type LoadedPBRSet,
+} from './assetLoaders';
+import {
+  getRugBayZ,
+  getRugStandPoint,
+  ROOM_HALF_L,
+  ROOM_HALF_W,
+  ROOM_PBR_RECIPES,
+  ROOM_PRIM_SLOTS,
+} from './roomConstants';
+import { HangingRug } from './HangingRug';
+import { RoomProps } from './RoomProps';
+
+const EYE_HEIGHT = 1.7;
+
+export interface GalleryCameraState {
+  x: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  keys: Set<string>;
+  touchWalk: number;
+  glide: null | {
+    sx: number;
+    sz: number;
+    syaw: number;
+    spitch: number;
+    tx: number;
+    tz: number;
+    tyaw: number;
+    tpitch: number;
+    t: number;
+    dur: number;
+  };
+  nearRugId: string | null;
+  nearPortalRoomId: string | null;
+}
+
+interface GallerySceneProps {
+  room: RoomItem;
+  prevRoom: RoomItem;
+  nextRoom: RoomItem;
+  roomRugs: RugItem[];
+  locale: Locale;
+  tourMode: TourMode;
+  exposure: number;
+  highQuality: boolean;
+  paused: boolean;
+  controlsRef: React.MutableRefObject<GalleryCameraState>;
+  onNearRug: (rugId: string | null) => void;
+  onNearPortal: (roomId: string | null) => void;
+  onClickRug: (rugId: string) => void;
+  onEnterPortal: (roomId: string) => void;
+  onRoomReady: () => void;
+  onRegisterInvalidate?: (fn: () => void) => void;
+}
+
+export function GalleryScene({
+  room,
+  prevRoom,
+  nextRoom,
+  roomRugs,
+  locale,
+  tourMode,
+  exposure,
+  highQuality,
+  paused,
+  controlsRef,
+  onNearRug,
+  onNearPortal,
+  onClickRug,
+  onEnterPortal,
+  onRoomReady,
+  onRegisterInvalidate,
+}: GallerySceneProps) {
+  const { gl, scene, camera, invalidate, size } = useThree();
+  const isNight = tourMode === 'night';
+  const recipe = ROOM_PBR_RECIPES[room.architectureStyle];
+
+  const [roomRoot, setRoomRoot] = useState<THREE.Object3D | null>(null);
+  const [floorPBR, setFloorPBR] = useState<LoadedPBRSet | null>(null);
+  const [walnutPBR, setWalnutPBR] = useState<LoadedPBRSet | null>(null);
+  const materialsRef = useRef<THREE.MeshStandardMaterial[]>([]);
+  const lightmapTexRef = useRef<THREE.CompressedTexture | null>(null);
+
+  useEffect(() => {
+    onRegisterInvalidate?.(invalidate);
+  }, [invalidate, onRegisterInvalidate]);
+
+  // Sync physical renderer exposure (0.9 - 1.1)
+  useEffect(() => {
+    gl.toneMappingExposure = exposure;
+  }, [gl, exposure]);
+
+  // Subtle HDRI environment map (background NOT shown)
+  useEffect(() => {
+    let active = true;
+    loadGalleryEnvironmentHDR(gl, '/env/museum_of_ethnography_1k.hdr')
+      .then((envTex) => {
+        if (!active) return;
+        scene.environment = envTex;
+        invalidate();
+      })
+      .catch((err) => console.error('HDRI load failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [gl, scene, invalidate]);
+
+  useEffect(() => {
+    scene.environmentIntensity = isNight ? 0.55 : 0.75;
+  }, [scene, isNight]);
+
+  // Subtle dark/warm canvas clear behind portals (no harsh heavy interior FogExp2 washing contrast)
+  useEffect(() => {
+    scene.background = new THREE.Color(isNight ? '#110d0a' : '#e9e1d4');
+    scene.fog = new THREE.FogExp2(isNight ? '#110d0a' : '#e9e1d4', isNight ? 0.008 : 0.005);
+  }, [scene, isNight]);
+
+  // Load room Draco GLB + KTX2 PBR sets (wall, pier, floor, walnut) + initial UV2 baked lightmap
+  useEffect(() => {
+    let cancelled = false;
+    const toDispose: Array<{ dispose: () => void }> = [];
+
+    // Clear previous room/floor immediately so Reflector & EffectComposer never bind disposed textures
+    setRoomRoot(null);
+    setFloorPBR(null);
+
+    const loadAll = async () => {
+      try {
+        const [gltf, wallSet, pierSet, floorSet, woodSet, lmTex] = await Promise.all([
+          loadDracoGLB(gl, `/models/room-${room.id}.glb`),
+          loadPBRSet(gl, recipe.wall, 1, 1),
+          loadPBRSet(gl, recipe.pier, 1, 1),
+          loadPBRSet(gl, recipe.floor, recipe.floorRepeat[0], recipe.floorRepeat[1]),
+          loadPBRSet(gl, 'american_walnut_veneer', 1, 1),
+          loadLightmapKTX2(gl, `/models/lightmaps/room-${room.id}-${tourMode}.ktx2`),
+        ]);
+
+        if (cancelled) {
+          wallSet.dispose();
+          pierSet.dispose();
+          floorSet.dispose();
+          woodSet.dispose();
+          lmTex.dispose();
+          return;
+        }
+
+        toDispose.push(wallSet, pierSet, floorSet, woodSet);
+        lightmapTexRef.current = lmTex;
+
+        const cloned = gltf.scene.clone(true);
+        const boundMats: THREE.MeshStandardMaterial[] = [];
+
+        const makeBoundArchMat = (
+          pbr: LoadedPBRSet,
+          tint: string,
+          roughness: number,
+          normalScale: number
+        ) => {
+          const mat = new THREE.MeshStandardMaterial({
+            color: tint,
+            map: pbr.map,
+            normalMap: pbr.normalMap,
+            normalScale: new THREE.Vector2(normalScale, normalScale),
+            // Omit armMap aoMap here because Cycles UV2 lightMap already includes full raytraced AO
+            roughnessMap: pbr.armMap,
+            roughness,
+            metalness: 0.0,
+            lightMap: lmTex,
+            lightMapIntensity: tourMode === 'night' ? 3.0 : 4.6,
+          });
+          boundMats.push(mat);
+          toDispose.push(mat);
+          return mat;
+        };
+
+        const matWall = makeBoundArchMat(wallSet, recipe.wallTint, 1.0, recipe.wallNormalScale);
+        const matVault = new THREE.MeshStandardMaterial({
+          color: '#f8f0e6',
+          map: wallSet.map,
+          normalMap: wallSet.normalMap,
+          normalScale: new THREE.Vector2(
+            recipe.wallNormalScale * 0.35,
+            recipe.wallNormalScale * 0.35
+          ),
+          roughness: 0.92,
+          metalness: 0.0,
+          lightMap: lmTex,
+          lightMapIntensity: tourMode === 'night' ? 3.4 : 4.8,
+        });
+        boundMats.push(matVault);
+        toDispose.push(matVault);
+        const matPier = makeBoundArchMat(pierSet, recipe.pierTint, 1.0, 1.1);
+        const matWood = makeBoundArchMat(woodSet, '#d4bc9e', 0.88, 0.85);
+        const matBrass = new THREE.MeshStandardMaterial({
+          color: '#d4ac62',
+          metalness: 1.0,
+          roughness: 0.3,
+        });
+        const matBronze = new THREE.MeshStandardMaterial({
+          color: '#2a221c',
+          metalness: 1.0,
+          roughness: 0.36,
+        });
+        toDispose.push(matBrass, matBronze);
+
+        let meshIdx = 0;
+        const slotOrder = ROOM_PRIM_SLOTS[room.id] ?? [];
+        cloned.traverse((obj) => {
+          if (!(obj instanceof THREE.Mesh)) return;
+          obj.receiveShadow = true;
+          const origName = Array.isArray(obj.material)
+            ? obj.material[0]?.name ?? ''
+            : obj.material?.name ?? '';
+
+          let slot: 'wall' | 'pier' | 'vault' | 'wood' | 'brass' | 'bronze';
+          if (origName.includes('mat_wall')) slot = 'wall';
+          else if (origName.includes('mat_vault')) slot = 'vault';
+          else if (origName.includes('mat_pier')) slot = 'pier';
+          else if (origName.includes('mat_wood')) slot = 'wood';
+          else if (origName.includes('mat_brass')) slot = 'brass';
+          else if (origName.includes('mat_bronze')) slot = 'bronze';
+          else slot = slotOrder[meshIdx] ?? 'pier';
+          meshIdx += 1;
+
+          if (slot === 'wall') {
+            obj.material = matWall;
+          } else if (slot === 'vault') {
+            obj.material = matVault;
+          } else if (slot === 'pier') {
+            obj.material = matPier;
+            obj.castShadow = true;
+          } else if (slot === 'wood') {
+            obj.material = matWood;
+            obj.castShadow = true;
+          } else if (slot === 'brass') {
+            obj.material = matBrass;
+          } else {
+            obj.material = matBronze;
+          }
+        });
+
+        // Seal the upper lunette gap between flat north/south end walls (y=6.1) and barrel vault apex (y=7.1)
+        if (
+          room.architectureStyle === 'brick-mezzanine' ||
+          room.architectureStyle === 'roman-vault'
+        ) {
+          const lunetteGeo = new THREE.PlaneGeometry(ROOM_HALF_W * 2, 1.6);
+          const luv = lunetteGeo.attributes.uv;
+          if (luv) {
+            for (let i = 0; i < luv.count; i++) {
+              luv.setXY(i, luv.getX(i) * 6.8, luv.getY(i) * 0.8);
+            }
+            luv.needsUpdate = true;
+          }
+          const lunetteMat = new THREE.MeshStandardMaterial({
+            color: recipe.wallTint,
+            map: wallSet.map,
+            normalMap: wallSet.normalMap,
+            normalScale: new THREE.Vector2(
+              recipe.wallNormalScale * 0.5,
+              recipe.wallNormalScale * 0.5
+            ),
+            roughness: 0.92,
+            metalness: 0.0,
+          });
+          const northLunette = new THREE.Mesh(lunetteGeo, lunetteMat);
+          northLunette.position.set(0, 6.6, -ROOM_HALF_L - 0.03);
+          northLunette.receiveShadow = true;
+          const southLunette = new THREE.Mesh(lunetteGeo, lunetteMat);
+          southLunette.position.set(0, 6.6, ROOM_HALF_L + 0.03);
+          southLunette.rotation.y = Math.PI;
+          southLunette.receiveShadow = true;
+          cloned.add(northLunette, southLunette);
+          toDispose.push(lunetteGeo, lunetteMat);
+        }
+
+        materialsRef.current = boundMats;
+        setFloorPBR(floorSet);
+        setWalnutPBR(woodSet);
+        setRoomRoot(cloned);
+        onRoomReady();
+      } catch (err) {
+        console.error(`Failed loading room ${room.id}:`, err);
+      }
+    };
+
+    void loadAll();
+    return () => {
+      cancelled = true;
+      materialsRef.current = [];
+      lightmapTexRef.current?.dispose();
+      lightmapTexRef.current = null;
+      toDispose.forEach((d) => d.dispose());
+    };
+  }, [gl, room.id]);
+
+  // Swap Cycles UV2 lightmap smoothly when toggling Gündüz Turu / Gece Turu
+  useEffect(() => {
+    let cancelled = false;
+    loadLightmapKTX2(gl, `/models/lightmaps/room-${room.id}-${tourMode}.ktx2`)
+      .then((newLm) => {
+        if (cancelled) {
+          newLm.dispose();
+          return;
+        }
+        const prev = lightmapTexRef.current;
+        lightmapTexRef.current = newLm;
+        for (const m of materialsRef.current) {
+          m.lightMap = newLm;
+          m.lightMapIntensity = isNight ? 3.0 : 4.6;
+          m.needsUpdate = true;
+        }
+        prev?.dispose();
+        invalidate();
+      })
+      .catch((err) => console.error('Lightmap swap error:', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [gl, room.id, tourMode, isNight, invalidate]);
+
+  // Bake static SpotLight shadows and settle demand frames cleanly after room geometry, textures, or viewport size updates
+  useEffect(() => {
+    gl.shadowMap.needsUpdate = true;
+    invalidate();
+    const t1 = window.setTimeout(() => {
+      gl.shadowMap.needsUpdate = true;
+      invalidate();
+    }, 140);
+    const t2 = window.setTimeout(() => {
+      gl.shadowMap.needsUpdate = true;
+      invalidate();
+    }, 500);
+    const t3 = window.setTimeout(() => {
+      gl.shadowMap.needsUpdate = true;
+      invalidate();
+    }, 1200);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
+    };
+  }, [gl, invalidate, roomRoot, floorPBR, room.id, tourMode, exposure, highQuality, locale, size.width, size.height]);
+
+  // Floor plane with UV2 copied for aoMap compatibility
+  const floorGeo = useMemo(() => {
+    const geo = new THREE.PlaneGeometry(ROOM_HALF_W * 2, ROOM_HALF_L * 2);
+    if (geo.attributes.uv) {
+      geo.setAttribute('uv1', geo.attributes.uv.clone());
+    }
+    return geo;
+  }, []);
+  const floorNormalScale = useMemo(() => new THREE.Vector2(0.45, 0.45), []);
+  useEffect(() => () => floorGeo.dispose(), [floorGeo]);
+
+  // Initialize camera rotation order once
+  useEffect(() => {
+    camera.rotation.order = 'YXZ';
+  }, [camera]);
+
+  // Main walk, glide, and proximity loop
+  useFrame((_state, delta) => {
+    if (paused) return;
+    const dt = Math.min(0.05, delta);
+    const glideDt = Math.min(0.18, delta);
+    const st = controlsRef.current;
+    let glideFinished = false;
+
+    if (st.glide) {
+      st.glide.t += glideDt;
+      const p = Math.min(1, st.glide.t / st.glide.dur);
+      const ease = 1 - Math.pow(1 - p, 3);
+      st.x = st.glide.sx + (st.glide.tx - st.glide.sx) * ease;
+      st.z = st.glide.sz + (st.glide.tz - st.glide.sz) * ease;
+      st.yaw = st.glide.syaw + (st.glide.tyaw - st.glide.syaw) * ease;
+      st.pitch = st.glide.spitch + (st.glide.tpitch - st.glide.spitch) * ease;
+      if (p >= 1) {
+        st.glide = null;
+        glideFinished = true;
+      }
+    }
+
+    const forward =
+      (st.keys.has('w') || st.keys.has('arrowup') ? 1 : 0) -
+      (st.keys.has('s') || st.keys.has('arrowdown') ? 1 : 0) +
+      st.touchWalk;
+    const strafe =
+      (st.keys.has('d') || st.keys.has('arrowright') ? 1 : 0) -
+      (st.keys.has('a') || st.keys.has('arrowleft') ? 1 : 0);
+
+    if (forward !== 0 || strafe !== 0) {
+      const speed = 4.4 * dt;
+      const sinY = Math.sin(st.yaw);
+      const cosY = Math.cos(st.yaw);
+      let nx = st.x + (-sinY * forward + cosY * strafe) * speed;
+      let nz = st.z + (-cosY * forward - sinY * strafe) * speed;
+      nx = Math.max(-(ROOM_HALF_W - 1.75), Math.min(ROOM_HALF_W - 1.75, nx));
+      nz = Math.max(-(ROOM_HALF_L - 1.35), Math.min(ROOM_HALF_L - 1.35, nz));
+      if (Math.abs(nx) < 1.15 && nz > -2.1 && nz < 2.1) {
+        if (Math.abs(st.x) >= 1.15) nx = st.x;
+        else nz = st.z;
+      }
+      st.x = nx;
+      st.z = nz;
+    }
+
+    camera.position.set(st.x, EYE_HEIGHT, st.z);
+    camera.rotation.set(st.pitch, st.yaw, 0);
+
+    // Detect closest hanging rug
+    let closestRugId: string | null = null;
+    let closestDist = 3.6;
+    for (const rug of roomRugs) {
+      const isLeft = rug.roomSlot.wall === 'left';
+      const rx = isLeft ? -ROOM_HALF_W + 1.1 : ROOM_HALF_W - 1.1;
+      const rz = getRugBayZ(rug);
+      const d = Math.hypot(st.x - rx, st.z - rz);
+      if (d < closestDist) {
+        closestDist = d;
+        closestRugId = rug.id;
+      }
+    }
+    if (closestRugId !== st.nearRugId) {
+      st.nearRugId = closestRugId;
+      onNearRug(closestRugId);
+    }
+
+    // Detect portal archway proximity
+    let closestPortal: string | null = null;
+    if (!closestRugId) {
+      const portals: Array<[string, number]> = [
+        [nextRoom.id, -ROOM_HALF_L + 0.14],
+        [prevRoom.id, ROOM_HALF_L - 0.14],
+      ];
+      for (const [pid, pz] of portals) {
+        if (Math.hypot(st.x, st.z - pz) < 2.05) {
+          closestPortal = pid;
+          break;
+        }
+      }
+    }
+    if (closestPortal !== st.nearPortalRoomId) {
+      st.nearPortalRoomId = closestPortal;
+      onNearPortal(closestPortal);
+    }
+
+    if (st.glide !== null || glideFinished || st.keys.size > 0 || st.touchWalk !== 0) {
+      invalidate();
+    }
+  });
+
+  const handleFloorClick = (e: { point: THREE.Vector3; stopPropagation: () => void }) => {
+    e.stopPropagation();
+    const st = controlsRef.current;
+    const tx = Math.max(-(ROOM_HALF_W - 1.9), Math.min(ROOM_HALF_W - 1.9, e.point.x));
+    const tz = Math.max(-(ROOM_HALF_L - 1.6), Math.min(ROOM_HALF_L - 1.6, e.point.z));
+    st.glide = {
+      sx: st.x,
+      sz: st.z,
+      syaw: st.yaw,
+      spitch: st.pitch,
+      tx,
+      tz,
+      tyaw: st.yaw,
+      tpitch: 0.02,
+      t: 0,
+      dur: 0.65,
+    };
+    invalidate();
+  };
+
+  const handleRugClick = (rugId: string) => {
+    const rug = roomRugs.find((r) => r.id === rugId);
+    if (!rug) return;
+    const sp = getRugStandPoint(rug);
+    const dist = Math.hypot(controlsRef.current.x - sp.x, controlsRef.current.z - sp.z);
+    if (dist < 2.0) {
+      onClickRug(rug.id);
+    } else {
+      const st = controlsRef.current;
+      const deltaYaw = ((sp.yaw - st.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      st.glide = {
+        sx: st.x,
+        sz: st.z,
+        syaw: st.yaw,
+        spitch: st.pitch,
+        tx: sp.x,
+        tz: sp.z,
+        tyaw: st.yaw + deltaYaw,
+        tpitch: 0.04,
+        t: 0,
+        dur: 0.65,
+      };
+      invalidate();
+    }
+  };
+
+  // Subtle brightness trim synced alongside gl.toneMappingExposure so 0.9-1.1 reads identically under EffectComposer
+  const exposureBrightness = (exposure - 1.0) * 0.42;
+
+  return (
+    <>
+      {/* Zero AmbientLight — warm bounce groundColor lifts downward-facing vaults alongside subtle cool sky fill */}
+      <hemisphereLight
+        args={['#dce8f8', isNight ? '#a68260' : '#d8ccb8', isNight ? 0.5 : 0.78]}
+      />
+      {/* Physically decaying non-shadow overhead ceiling wash lights (eliminates RectAreaLight LTC NaN risk) */}
+      <pointLight
+        position={[0, 4.7, -2.6]}
+        color={isNight ? '#ffdfa8' : '#edf3fc'}
+        intensity={isNight ? 18 : 34}
+        distance={15}
+        decay={2}
+      />
+      <pointLight
+        position={[0, 4.7, 2.6]}
+        color={isNight ? '#ffdfa8' : '#edf3fc'}
+        intensity={isNight ? 18 : 34}
+        distance={15}
+        decay={2}
+      />
+
+      {/* Baked Draco architectural room shell (beveled piers, arches, vault, beams, portals) */}
+      {roomRoot && <primitive object={roomRoot} />}
+
+      {/* Physically reflective museum floor with scanned KTX2 PBR maps & subtle GI floor-bounce compensation */}
+      <mesh
+        geometry={floorGeo}
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, 0, 0]}
+        receiveShadow
+        onClick={handleFloorClick}
+      >
+        {floorPBR ? (
+          <MeshReflectorMaterial
+            key={`reflector-${room.id}-${tourMode}-${highQuality}`}
+            blur={[300, 100]}
+            resolution={highQuality ? 256 : 128}
+            mixBlur={0.85}
+            mixStrength={recipe.floorReflectStrength}
+            mixContrast={1.15}
+            roughness={recipe.floorRoughness}
+            mirror={recipe.floorMirror}
+            depthScale={0}
+            color={isNight ? recipe.floorTintNight : recipe.floorTintDay}
+            metalness={0.06}
+            map={floorPBR.map}
+            normalMap={floorPBR.normalMap}
+            normalScale={floorNormalScale}
+            roughnessMap={recipe.useFloorRoughnessMap ? floorPBR.armMap : undefined}
+            emissive={isNight ? '#ffdcb8' : '#f4eee6'}
+            emissiveMap={floorPBR.map}
+            emissiveIntensity={isNight ? recipe.floorEmissiveNight : recipe.floorEmissiveDay}
+          />
+        ) : (
+          <meshStandardMaterial color={isNight ? '#1b1511' : '#d6cdc0'} roughness={0.85} />
+        )}
+      </mesh>
+
+      {/* Hanging rugs with MeshPhysicalMaterial sheen, Sobel normal/roughness & dynamic oval SpotLights */}
+      {roomRugs.map((rug) => (
+        <HangingRug
+          key={rug.id}
+          rug={rug}
+          locale={locale}
+          tourMode={tourMode}
+          highQuality={highQuality}
+          onSelectRug={handleRugClick}
+        />
+      ))}
+
+      {/* Enjoy Istanbul shop artifacts, ContactShadows & interactive beveled portal plaques */}
+      <RoomProps
+        room={room}
+        prevRoom={prevRoom}
+        nextRoom={nextRoom}
+        walnutPBR={walnutPBR}
+        locale={locale}
+        tourMode={tourMode}
+        roomReady={Boolean(roomRoot)}
+        onEnterPortal={onEnterPortal}
+      />
+
+      {/* Cinematic, restrained post-processing (UnsignedByteType prevents NaN/Infinity Bloom wipeout) */}
+      {highQuality && roomRoot && floorPBR && (
+        <EffectComposer
+          key={`composer-${room.id}-${size.width}x${size.height}`}
+          multisampling={0}
+          enableNormalPass
+          resolutionScale={0.5}
+          stencilBuffer={false}
+          frameBufferType={THREE.UnsignedByteType}
+        >
+          <SSAO
+            blendFunction={BlendFunction.MULTIPLY}
+            samples={11}
+            rings={7}
+            radius={0.14}
+            bias={0.025}
+            intensity={1.5}
+            luminanceInfluence={0.6}
+            worldDistanceThreshold={22}
+            worldDistanceFalloff={5}
+            worldProximityThreshold={0.75}
+            worldProximityFalloff={0.35}
+            color="#120d09"
+          />
+          <Bloom
+            mipmapBlur
+            luminanceThreshold={0.86}
+            luminanceSmoothing={0.08}
+            intensity={0.3}
+          />
+          <BrightnessContrast brightness={exposureBrightness} contrast={0.05} />
+          <HueSaturation saturation={-0.05} />
+          <Vignette offset={0.26} darkness={0.34} />
+          <SMAA />
+          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        </EffectComposer>
+      )}
+    </>
+  );
+}

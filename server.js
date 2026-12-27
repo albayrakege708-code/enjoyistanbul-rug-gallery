@@ -76,7 +76,11 @@ app.use(
       if (
         filePath.includes(`${path.sep}rugs${path.sep}`) ||
         filePath.includes(`${path.sep}rooms${path.sep}`) ||
-        filePath.includes(`${path.sep}editorial${path.sep}`)
+        filePath.includes(`${path.sep}editorial${path.sep}`) ||
+        filePath.includes(`${path.sep}textures${path.sep}`) ||
+        filePath.includes(`${path.sep}models${path.sep}`) ||
+        filePath.includes(`${path.sep}env${path.sep}`) ||
+        filePath.includes(`${path.sep}transcoders${path.sep}`)
       ) {
         res.setHeader('Cache-Control', 'public, max-age=604800');
       }

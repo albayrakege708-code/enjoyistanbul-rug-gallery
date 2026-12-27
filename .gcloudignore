@@ -5,6 +5,8 @@
 /docs/
 /tests/
 /public/
+/assets_src/
+/scripts/
 node_modules/.cache/
 /.cache/
 /.turbo/
