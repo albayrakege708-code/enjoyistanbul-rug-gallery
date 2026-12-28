@@ -226,9 +226,10 @@ export function HangingRug({ rug, locale, tourMode, highQuality: _highQuality, o
               map={placardTex}
               emissiveMap={placardTex}
               emissive="#efe3ce"
-              emissiveIntensity={isNight ? 0.16 : 0.05}
-              roughness={0.55}
-              metalness={0.12}
+              emissiveIntensity={isNight ? 0.18 : 0.04}
+              roughness={0.94}
+              metalness={0.0}
+              envMapIntensity={0.25}
             />
           </mesh>
         </group>

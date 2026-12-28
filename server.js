@@ -73,6 +73,10 @@ app.use(
   express.static(distDir, {
     maxAge: '1h',
     setHeaders(res, filePath) {
+      if (filePath.endsWith(`${path.sep}index.html`)) {
+        res.setHeader('Cache-Control', 'no-cache');
+        return;
+      }
       if (
         filePath.includes(`${path.sep}rugs${path.sep}`) ||
         filePath.includes(`${path.sep}rooms${path.sep}`) ||
@@ -90,6 +94,7 @@ app.use(
 
 app.use((req, res, next) => {
   if (req.method === 'GET' && !req.path.startsWith('/api/')) {
+    res.setHeader('Cache-Control', 'no-cache');
     return res.sendFile(path.join(distDir, 'index.html'));
   }
   next();

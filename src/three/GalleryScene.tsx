@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { MeshReflectorMaterial } from '@react-three/drei';
 import {
   Bloom,
   BrightnessContrast,
@@ -31,6 +30,7 @@ import {
 } from './roomConstants';
 import { HangingRug } from './HangingRug';
 import { RoomProps } from './RoomProps';
+import { SanitizeNaN } from './SanitizeNaNPass';
 
 const EYE_HEIGHT = 1.7;
 
@@ -103,6 +103,8 @@ export function GalleryScene({
   const [walnutPBR, setWalnutPBR] = useState<LoadedPBRSet | null>(null);
   const materialsRef = useRef<THREE.MeshStandardMaterial[]>([]);
   const lightmapTexRef = useRef<THREE.CompressedTexture | null>(null);
+  const prevCamRef = useRef({ x: 0, z: 4.5, yaw: 0, pitch: 0.02 });
+  const settleFramesRef = useRef(0);
 
   useEffect(() => {
     onRegisterInvalidate?.(invalidate);
@@ -198,17 +200,17 @@ export function GalleryScene({
 
         const matWall = makeBoundArchMat(wallSet, recipe.wallTint, 1.0, recipe.wallNormalScale);
         const matVault = new THREE.MeshStandardMaterial({
-          color: '#f8f0e6',
+          color: '#fcf5ec',
           map: wallSet.map,
           normalMap: wallSet.normalMap,
           normalScale: new THREE.Vector2(
-            recipe.wallNormalScale * 0.35,
-            recipe.wallNormalScale * 0.35
+            recipe.wallNormalScale * 0.22,
+            recipe.wallNormalScale * 0.22
           ),
           roughness: 0.92,
           metalness: 0.0,
           lightMap: lmTex,
-          lightMapIntensity: tourMode === 'night' ? 3.4 : 4.8,
+          lightMapIntensity: tourMode === 'night' ? 3.8 : 5.2,
         });
         boundMats.push(matVault);
         toDispose.push(matVault);
@@ -230,6 +232,9 @@ export function GalleryScene({
         const slotOrder = ROOM_PRIM_SLOTS[room.id] ?? [];
         cloned.traverse((obj) => {
           if (!(obj instanceof THREE.Mesh)) return;
+          if (!obj.geometry.attributes.uv1 && obj.geometry.attributes.uv) {
+            obj.geometry.setAttribute('uv1', obj.geometry.attributes.uv.clone());
+          }
           obj.receiveShadow = true;
           const origName = Array.isArray(obj.material)
             ? obj.material[0]?.name ?? ''
@@ -344,6 +349,7 @@ export function GalleryScene({
 
   // Bake static SpotLight shadows and settle demand frames cleanly after room geometry, textures, or viewport size updates
   useEffect(() => {
+    settleFramesRef.current = 4;
     gl.shadowMap.needsUpdate = true;
     invalidate();
     const t1 = window.setTimeout(() => {
@@ -373,7 +379,7 @@ export function GalleryScene({
     }
     return geo;
   }, []);
-  const floorNormalScale = useMemo(() => new THREE.Vector2(0.45, 0.45), []);
+  const floorNormalScale = useMemo(() => new THREE.Vector2(0.42, 0.42), []);
   useEffect(() => () => floorGeo.dispose(), [floorGeo]);
 
   // Initialize camera rotation order once
@@ -430,6 +436,21 @@ export function GalleryScene({
     camera.position.set(st.x, EYE_HEIGHT, st.z);
     camera.rotation.set(st.pitch, st.yaw, 0);
 
+    // Track camera movement so demand-mode reflector & AO always flush 3 trailing frames
+    const prev = prevCamRef.current;
+    if (
+      Math.abs(st.x - prev.x) > 1e-4 ||
+      Math.abs(st.z - prev.z) > 1e-4 ||
+      Math.abs(st.yaw - prev.yaw) > 1e-4 ||
+      Math.abs(st.pitch - prev.pitch) > 1e-4
+    ) {
+      prev.x = st.x;
+      prev.z = st.z;
+      prev.yaw = st.yaw;
+      prev.pitch = st.pitch;
+      settleFramesRef.current = 3;
+    }
+
     // Detect closest hanging rug
     let closestRugId: string | null = null;
     let closestDist = 3.6;
@@ -467,7 +488,14 @@ export function GalleryScene({
       onNearPortal(closestPortal);
     }
 
-    if (st.glide !== null || glideFinished || st.keys.size > 0 || st.touchWalk !== 0) {
+    if (
+      st.glide !== null ||
+      glideFinished ||
+      st.keys.size > 0 ||
+      st.touchWalk !== 0 ||
+      settleFramesRef.current > 0
+    ) {
+      if (settleFramesRef.current > 0) settleFramesRef.current -= 1;
       invalidate();
     }
   });
@@ -525,7 +553,7 @@ export function GalleryScene({
     <>
       {/* Zero AmbientLight — warm bounce groundColor lifts downward-facing vaults alongside subtle cool sky fill */}
       <hemisphereLight
-        args={['#dce8f8', isNight ? '#a68260' : '#d8ccb8', isNight ? 0.5 : 0.78]}
+        args={['#dce8f8', isNight ? '#baa082' : '#e0d5c4', isNight ? 0.56 : 0.82]}
       />
       {/* Physically decaying non-shadow overhead ceiling wash lights (eliminates RectAreaLight LTC NaN risk) */}
       <pointLight
@@ -546,7 +574,7 @@ export function GalleryScene({
       {/* Baked Draco architectural room shell (beveled piers, arches, vault, beams, portals) */}
       {roomRoot && <primitive object={roomRoot} />}
 
-      {/* Physically reflective museum floor with scanned KTX2 PBR maps & subtle GI floor-bounce compensation */}
+      {/* Physically based museum floor with HDRI envMap satin reflections & scanned 3-channel KTX2 maps */}
       <mesh
         geometry={floorGeo}
         rotation={[-Math.PI / 2, 0, 0]}
@@ -555,22 +583,15 @@ export function GalleryScene({
         onClick={handleFloorClick}
       >
         {floorPBR ? (
-          <MeshReflectorMaterial
-            key={`reflector-${room.id}-${tourMode}-${highQuality}`}
-            blur={[300, 100]}
-            resolution={highQuality ? 256 : 128}
-            mixBlur={0.85}
-            mixStrength={recipe.floorReflectStrength}
-            mixContrast={1.15}
-            roughness={recipe.floorRoughness}
-            mirror={recipe.floorMirror}
-            depthScale={0}
+          <meshStandardMaterial
+            key={`floor-${room.id}-${tourMode}`}
             color={isNight ? recipe.floorTintNight : recipe.floorTintDay}
-            metalness={0.06}
             map={floorPBR.map}
             normalMap={floorPBR.normalMap}
             normalScale={floorNormalScale}
-            roughnessMap={recipe.useFloorRoughnessMap ? floorPBR.armMap : undefined}
+            roughness={recipe.floorRoughness}
+            metalness={0.08}
+            envMapIntensity={1.45}
             emissive={isNight ? '#ffdcb8' : '#f4eee6'}
             emissiveMap={floorPBR.map}
             emissiveIntensity={isNight ? recipe.floorEmissiveNight : recipe.floorEmissiveDay}
@@ -604,35 +625,36 @@ export function GalleryScene({
         onEnterPortal={onEnterPortal}
       />
 
-      {/* Cinematic, restrained post-processing (UnsignedByteType prevents NaN/Infinity Bloom wipeout) */}
+      {/* Cinematic, restrained HDR post-processing guarded by leading NaN/Inf sanitize pass */}
       {highQuality && roomRoot && floorPBR && (
         <EffectComposer
           key={`composer-${room.id}-${size.width}x${size.height}`}
           multisampling={0}
           enableNormalPass
-          resolutionScale={0.5}
           stencilBuffer={false}
-          frameBufferType={THREE.UnsignedByteType}
+          frameBufferType={THREE.HalfFloatType}
         >
+          <SanitizeNaN />
           <SSAO
             blendFunction={BlendFunction.MULTIPLY}
-            samples={11}
+            resolutionScale={0.5}
+            samples={16}
             rings={7}
-            radius={0.14}
-            bias={0.025}
-            intensity={1.5}
-            luminanceInfluence={0.6}
-            worldDistanceThreshold={22}
-            worldDistanceFalloff={5}
-            worldProximityThreshold={0.75}
-            worldProximityFalloff={0.35}
+            radius={0.06}
+            bias={0.055}
+            intensity={1.0}
+            luminanceInfluence={0.75}
+            worldDistanceThreshold={18}
+            worldDistanceFalloff={4}
+            worldProximityThreshold={0.65}
+            worldProximityFalloff={0.3}
             color="#120d09"
           />
           <Bloom
             mipmapBlur
-            luminanceThreshold={0.86}
-            luminanceSmoothing={0.08}
-            intensity={0.3}
+            luminanceThreshold={0.92}
+            luminanceSmoothing={0.05}
+            intensity={0.28}
           />
           <BrightnessContrast brightness={exposureBrightness} contrast={0.05} />
           <HueSaturation saturation={-0.05} />

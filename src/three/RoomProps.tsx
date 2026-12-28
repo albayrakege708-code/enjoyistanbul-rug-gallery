@@ -306,11 +306,11 @@ export function RoomProps({
       {roomReady && (
         <ContactShadows
           key={room.id}
-          position={[0, 0.006, 0]}
-          opacity={isNight ? 0.36 : 0.26}
-          scale={11.6}
+          position={[0, 0.005, 0]}
+          opacity={isNight ? 0.42 : 0.30}
+          scale={12.2}
           blur={2.4}
-          far={1.05}
+          far={0.95}
           resolution={256}
           frames={2}
           color="#0e0a07"

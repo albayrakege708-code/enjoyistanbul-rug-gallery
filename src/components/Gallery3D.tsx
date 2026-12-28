@@ -60,6 +60,7 @@ export function Gallery3D({
   const [transitionRoom, setTransitionRoom] = useState<RoomItem | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exposure, setExposure] = useState(1.0);
+  const [isSoftwareGL, setIsSoftwareGL] = useState(false);
   const [highQuality, setHighQuality] = useState(() => {
     if (typeof window === 'undefined') return true;
     const coarse = window.matchMedia?.('(pointer: coarse)').matches;
@@ -344,7 +345,7 @@ export function Gallery3D({
       <div ref={canvasWrapRef} className="gallery-canvas-wrap">
         <CanvasErrorBoundary onError={() => setWebglFailed(true)}>
           <Canvas
-            frameloop={paused ? 'never' : 'demand'}
+            frameloop={paused ? 'never' : isSoftwareGL ? 'demand' : 'always'}
             shadows="percentage"
             dpr={[1, 2]}
             gl={{
@@ -355,7 +356,7 @@ export function Gallery3D({
               toneMappingExposure: exposure,
               outputColorSpace: THREE.SRGBColorSpace,
             }}
-            camera={{ fov: 54, near: 0.1, far: 60, position: [0, 1.7, 4.5] }}
+            camera={{ fov: 54, near: 0.35, far: 32, position: [0, 1.7, 4.5] }}
             onCreated={({ gl }) => {
               gl.shadowMap.enabled = true;
               gl.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -364,6 +365,19 @@ export function Gallery3D({
               gl.outputColorSpace = THREE.SRGBColorSpace;
               gl.toneMapping = THREE.ACESFilmicToneMapping;
               gl.toneMappingExposure = exposure;
+              gl.setClearColor(0x000000, 0);
+              try {
+                const rawGl = gl.getContext();
+                const dbg = rawGl.getExtension('WEBGL_debug_renderer_info');
+                const rendererStr = dbg
+                  ? String(rawGl.getParameter(dbg.UNMASKED_RENDERER_WEBGL))
+                  : String(rawGl.getParameter(rawGl.RENDERER));
+                if (/swiftshader|llvmpipe|mesa offscreen|software/i.test(rendererStr)) {
+                  setIsSoftwareGL(true);
+                }
+              } catch {
+                // Keep default hardware always-mode if extension unavailable
+              }
               gl.domElement.addEventListener('webglcontextlost', (e) => {
                 e.preventDefault();
                 setWebglFailed(true);

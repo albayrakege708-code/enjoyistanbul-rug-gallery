@@ -9,6 +9,12 @@ let dracoLoader: DRACOLoader | null = null;
 let gltfLoader: GLTFLoader | null = null;
 let detectedFor: THREE.WebGLRenderer | null = null;
 
+const ASSET_VERSION = 'v3.10';
+
+function withVersion(url: string): string {
+  return url.includes('?') ? `${url}&v=${ASSET_VERSION}` : `${url}?v=${ASSET_VERSION}`;
+}
+
 const ktx2Cache = new Map<string, Promise<THREE.CompressedTexture>>();
 const gltfCache = new Map<string, Promise<GLTF>>();
 const hdrCache = new Map<string, Promise<THREE.Texture>>();
@@ -92,9 +98,9 @@ export async function loadPBRSet(
   repeatY = 1
 ): Promise<LoadedPBRSet> {
   const [map, normalMap, armMap] = await Promise.all([
-    loadKTX2Texture(gl, `/textures/pbr/${baseName}_diff.ktx2`, { isColor: true, repeatX, repeatY }),
-    loadKTX2Texture(gl, `/textures/pbr/${baseName}_nor.ktx2`, { isColor: false, repeatX, repeatY }),
-    loadKTX2Texture(gl, `/textures/pbr/${baseName}_arm.ktx2`, { isColor: false, repeatX, repeatY }),
+    loadKTX2Texture(gl, withVersion(`/textures/pbr/${baseName}_diff.ktx2`), { isColor: true, repeatX, repeatY }),
+    loadKTX2Texture(gl, withVersion(`/textures/pbr/${baseName}_nor.ktx2`), { isColor: false, repeatX, repeatY }),
+    loadKTX2Texture(gl, withVersion(`/textures/pbr/${baseName}_arm.ktx2`), { isColor: false, repeatX, repeatY }),
   ]);
   return {
     map,
@@ -113,7 +119,7 @@ export function loadLightmapKTX2(
   gl: THREE.WebGLRenderer,
   url: string
 ): Promise<THREE.CompressedTexture> {
-  return loadKTX2Texture(gl, url, {
+  return loadKTX2Texture(gl, withVersion(url), {
     isColor: true,
     channel: 1,
     flipY: false,
@@ -124,10 +130,11 @@ export function loadLightmapKTX2(
 /** Loads a Draco-compressed architectural room GLB. */
 export function loadDracoGLB(gl: THREE.WebGLRenderer, url: string): Promise<GLTF> {
   const { gltfLoader: loader } = ensureLoaders(gl);
-  let p = gltfCache.get(url);
+  const versioned = withVersion(url);
+  let p = gltfCache.get(versioned);
   if (!p) {
-    p = loader.loadAsync(url);
-    gltfCache.set(url, p);
+    p = loader.loadAsync(versioned);
+    gltfCache.set(versioned, p);
   }
   return p;
 }

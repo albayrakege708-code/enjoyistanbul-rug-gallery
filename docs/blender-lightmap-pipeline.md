@@ -49,8 +49,8 @@ done
 
 ## 5. Draco GLB & KTX2 Sıkıştırma Ayarları
 - **GLB Dışa Aktarma:** Blender `export_format='GLB'`, `export_materials='PLACEHOLDER'`, `export_yup=True`, ardından `npx gltf-transform draco --method edgebreaker` (Ubuntu Blender paketinde `libextern_draco.so` bulunmadığından ayrı Draco sıkıştırma adımı uygulanır).
-- **Albedo (`*_diff.ktx2`):** `ETC1S`, `--qlevel 192`, `--genmipmap`, `--assign_oetf srgb`.
-- **Normal (`*_nor.ktx2`):** `UASTC`, `--uastc_quality 2`, `--zcmp 18`, `--normal_mode`, `--assign_oetf linear`.
+- **Albedo (`*_diff.ktx2`):** `UASTC`, `--uastc_quality 1`, `--zcmp 18`, `--genmipmap`, `--assign_oetf srgb` (zemin ve taş duvarlarda ETC1S/ETC2 iki-ton posterizasyonunu önlemek için tüm PBR haritalarında UASTC + Zstd kullanılır).
+- **Normal (`*_nor.ktx2`):** `UASTC`, `--uastc_quality 2`, `--zcmp 18`, `--assign_oetf linear` (Three.js `MeshStandardMaterial` 3 kanallı `(X, Y, Z)` normal haritası beklediğinden `RRRG` swizzle yapan `--normal_mode` kullanılmaz).
 - **ARM (`*_arm.ktx2` — R: AO, G: Roughness, B: Metalness):** `UASTC`, `--uastc_quality 1`, `--zcmp 18`, `--assign_oetf linear`.
 - **Lightmap (`room-*-{day,night}.ktx2`):** `UASTC`, `--uastc_quality 2`, `--zcmp 18`, `--assign_oetf srgb`.
 

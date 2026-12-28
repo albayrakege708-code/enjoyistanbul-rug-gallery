@@ -22,12 +22,12 @@ SETS=(
 
 for name in "${SETS[@]}"; do
   echo "Encoding KTX2 set: $name"
-  # Albedo / BaseColor -> ETC1S sRGB (small download, hardware sRGB->linear)
-  "$TOKTX" --t2 --encode etc1s --clevel 2 --qlevel 192 --genmipmap --assign_oetf srgb \
+  # Albedo / BaseColor -> UASTC sRGB + Zstd (avoids ETC1S/ETC2 2-tone posterization on floors & stone walls)
+  "$TOKTX" --t2 --encode uastc --uastc_quality 1 --zcmp 18 --genmipmap --assign_oetf srgb \
     "$OUT_DIR/${name}_diff.ktx2" "$SRC_DIR/$name/${name}_diff.jpg"
 
-  # OpenGL Tangent-Space Normal -> UASTC linear with normal_mode
-  "$TOKTX" --t2 --encode uastc --uastc_quality 2 --zcmp 18 --genmipmap --normal_mode --assign_oetf linear \
+  # OpenGL Tangent-Space Normal (3-channel RGB=X,Y,Z) -> UASTC linear (do NOT use --normal_mode, which swizzles to RRRG)
+  "$TOKTX" --t2 --encode uastc --uastc_quality 2 --zcmp 18 --genmipmap --assign_oetf linear \
     "$OUT_DIR/${name}_nor.ktx2" "$SRC_DIR/$name/${name}_nor.jpg"
 
   # Packed ARM (R=AO, G=Roughness, B=Metalness) -> UASTC linear
