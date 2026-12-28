@@ -112,82 +112,66 @@ export function createMosaicGlassTexture(
   return finishTexture(c, true, maxAnisotropy, true);
 }
 
-/** Geometric Anatolian kilim fabric texture for pillows, rolled rugs, and runners */
-export function createFabricTexture(
-  variant: 'kilim-a' | 'kilim-b' | 'rolled',
-  maxAnisotropy: number
-): { map: THREE.CanvasTexture; normalMap: THREE.CanvasTexture; dispose: () => void } {
-  const [c, ctx] = makeCanvas(512);
-  if (variant === 'kilim-a') {
-    ctx.fillStyle = '#742020';
-    ctx.fillRect(0, 0, 512, 512);
-    for (let y = 0; y < 512; y += 128) {
-      ctx.fillStyle = '#d9c7a8';
-      ctx.beginPath();
-      ctx.moveTo(256, y + 16);
-      ctx.lineTo(440, y + 64);
-      ctx.lineTo(256, y + 112);
-      ctx.lineTo(72, y + 64);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#1d2d46';
-      ctx.beginPath();
-      ctx.moveTo(256, y + 36);
-      ctx.lineTo(340, y + 64);
-      ctx.lineTo(256, y + 92);
-      ctx.lineTo(172, y + 64);
-      ctx.closePath();
-      ctx.fill();
-    }
-  } else if (variant === 'kilim-b') {
-    ctx.fillStyle = '#1d2b44';
-    ctx.fillRect(0, 0, 512, 512);
-    const stripes = ['#a85234', '#c9a65e', '#d6c8af', '#552920'];
-    for (let y = 0; y < 512; y += 32) {
-      ctx.fillStyle = stripes[(y / 32) % stripes.length];
-      ctx.fillRect(0, y, 512, 20);
-    }
-  } else {
-    ctx.fillStyle = '#65221e';
-    ctx.fillRect(0, 0, 512, 512);
-    const stripes = ['#8f4d31', '#c7a261', '#213048', '#ddd0b8', '#45241c'];
-    for (let i = 0; i < 16; i++) {
-      ctx.fillStyle = stripes[i % stripes.length];
-      ctx.fillRect(0, i * 32, 512, 22);
-    }
-  }
-  // Subtle woven weft threads over fabric
-  ctx.fillStyle = 'rgba(0,0,0,0.08)';
-  for (let y = 0; y < 512; y += 4) ctx.fillRect(0, y, 512, 1);
-  ctx.fillStyle = 'rgba(255,248,235,0.05)';
-  for (let x = 0; x < 512; x += 6) ctx.fillRect(x, 0, 1, 512);
+export interface PropFabricCrop {
+  url: string;
+  repeat: [number, number];
+  offset: [number, number];
+  isKilim?: boolean;
+}
 
-  const map = finishTexture(c, true, maxAnisotropy, true);
+export interface LoadedPropFabric {
+  map: THREE.Texture;
+  normalMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+}
 
-  // Tangent-space woven normal map (NoColorSpace)
-  const [nc, nctx] = makeCanvas(256);
-  const nd = nctx.createImageData(256, 256);
-  for (let y = 0; y < 256; y++) {
-    for (let x = 0; x < 256; x++) {
-      const i = (y * 256 + x) * 4;
-      const gx = Math.cos(x * 1.4) * 28;
-      const gy = Math.sin(y * 1.8) * 24;
-      nd.data[i] = Math.round(128 + gx);
-      nd.data[i + 1] = Math.round(128 + gy);
-      nd.data[i + 2] = 240;
-      nd.data[i + 3] = 255;
+/**
+ * Loads a real rug photograph from public/rugs/*.webp, crops it via repeat/offset,
+ * and derives matching Sobel tangent-space normalMap and roughnessMap.
+ */
+export function loadCroppedRugTexture(
+  crop: PropFabricCrop,
+  maxAnisotropy: number,
+  onLoaded: (fabric: LoadedPropFabric) => void
+): () => void {
+  let cancelled = false;
+  let disposeWeave: (() => void) | null = null;
+  const loader = new THREE.TextureLoader();
+
+  const applyCrop = (t: THREE.Texture) => {
+    t.wrapS = THREE.MirroredRepeatWrapping;
+    t.wrapT = THREE.MirroredRepeatWrapping;
+    t.repeat.set(crop.repeat[0], crop.repeat[1]);
+    t.offset.set(crop.offset[0], crop.offset[1]);
+    t.anisotropy = Math.max(1, maxAnisotropy);
+    t.needsUpdate = true;
+  };
+
+  const tex = loader.load(crop.url, (loaded) => {
+    if (cancelled) {
+      loaded.dispose();
+      return;
     }
-  }
-  nctx.putImageData(nd, 0, 0);
-  const normalMap = finishTexture(nc, false, maxAnisotropy, true);
+    loaded.colorSpace = THREE.SRGBColorSpace;
+    applyCrop(loaded);
 
-  return {
-    map,
-    normalMap,
-    dispose: () => {
-      map.dispose();
-      normalMap.dispose();
-    },
+    if (loaded.image instanceof HTMLImageElement) {
+      const weave = createRugWeaveMaps(loaded.image, maxAnisotropy, crop.isKilim ?? true);
+      applyCrop(weave.normalMap);
+      applyCrop(weave.roughnessMap);
+      disposeWeave = weave.dispose;
+      onLoaded({
+        map: loaded,
+        normalMap: weave.normalMap,
+        roughnessMap: weave.roughnessMap,
+      });
+    }
+  });
+
+  return () => {
+    cancelled = true;
+    tex.dispose();
+    disposeWeave?.();
   };
 }
 

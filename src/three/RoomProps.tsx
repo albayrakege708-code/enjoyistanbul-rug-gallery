@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { ContactShadows, RoundedBox } from '@react-three/drei';
@@ -6,12 +6,23 @@ import type { Locale, RoomItem, TourMode } from '../types';
 import type { LoadedPBRSet } from './assetLoaders';
 import { ROOM_HALF_L, ROOM_HALF_W } from './roomConstants';
 import {
-  createFabricTexture,
   createIznikCeramicTexture,
   createMosaicGlassTexture,
   createPortalDepthTexture,
   createPortalSignTexture,
+  loadCroppedRugTexture,
+  type LoadedPropFabric,
+  type PropFabricCrop,
 } from './textures';
+
+type PropFabricKey = 'kilimA' | 'kilimB' | 'rolled' | 'loom';
+
+const PROP_FABRIC_CROPS: Record<PropFabricKey, PropFabricCrop> = {
+  kilimA: { url: '/rugs/malatya-detail.webp', repeat: [0.76, 0.76], offset: [0.12, 0.12], isKilim: true },
+  kilimB: { url: '/rugs/reyhanli-detail.webp', repeat: [0.72, 0.72], offset: [0.14, 0.14], isKilim: true },
+  rolled: { url: '/rugs/fethiye-detail.webp', repeat: [0.74, 0.74], offset: [0.13, 0.13], isKilim: true },
+  loom: { url: '/rugs/yagcibedir-detail.webp', repeat: [0.8, 0.58], offset: [0.1, 0.21], isKilim: false },
+};
 
 interface RoomPropsProps {
   room: RoomItem;
@@ -34,7 +45,7 @@ export function RoomProps({
   roomReady = true,
   onEnterPortal,
 }: RoomPropsProps) {
-  const { gl } = useThree();
+  const { gl, invalidate } = useThree();
   const isNight = tourMode === 'night';
   const style = room.architectureStyle;
   const maxAniso = gl.capabilities.getMaxAnisotropy();
@@ -44,10 +55,7 @@ export function RoomProps({
     const mosaicAmber = createMosaicGlassTexture('amber', maxAniso);
     const mosaicRuby = createMosaicGlassTexture('ruby', maxAniso);
     const mosaicTurq = createMosaicGlassTexture('turquoise', maxAniso);
-    const kilimA = createFabricTexture('kilim-a', maxAniso);
-    const kilimB = createFabricTexture('kilim-b', maxAniso);
-    const rolled = createFabricTexture('rolled', maxAniso);
-    return { iznik, mosaicAmber, mosaicRuby, mosaicTurq, kilimA, kilimB, rolled };
+    return { iznik, mosaicAmber, mosaicRuby, mosaicTurq };
   }, [maxAniso]);
 
   useEffect(() => {
@@ -56,11 +64,27 @@ export function RoomProps({
       textures.mosaicAmber.dispose();
       textures.mosaicRuby.dispose();
       textures.mosaicTurq.dispose();
-      textures.kilimA.dispose();
-      textures.kilimB.dispose();
-      textures.rolled.dispose();
     };
   }, [textures]);
+
+  const [fabrics, setFabrics] = useState<Partial<Record<PropFabricKey, LoadedPropFabric>>>({});
+
+  useEffect(() => {
+    setFabrics({});
+    const disposers = (Object.entries(PROP_FABRIC_CROPS) as Array<[PropFabricKey, PropFabricCrop]>).map(
+      ([key, crop]) =>
+        loadCroppedRugTexture(crop, maxAniso, (fabric) => {
+          setFabrics((prev) => ({ ...prev, [key]: fabric }));
+        })
+    );
+    return () => {
+      disposers.forEach((dispose) => dispose());
+    };
+  }, [maxAniso]);
+
+  useEffect(() => {
+    if (Object.keys(fabrics).length > 0) invalidate();
+  }, [fabrics, invalidate]);
 
   const northSignTex = useMemo(
     () => createPortalSignTexture(nextRoom, '↑', locale, isNight, maxAniso),
@@ -104,20 +128,20 @@ export function RoomProps({
   };
 
   const renderRolledRack = (x: number, z: number, rotY: number) => {
-    const rolls: Array<[number, number, number]> = [
-      [-0.45, 0.1, 0],
-      [-0.18, -0.08, 1],
-      [0.08, 0.12, 2],
-      [0.34, -0.04, 0],
-      [0.54, 0.08, 1],
+    const rolls: Array<[number, number, PropFabricKey]> = [
+      [-0.45, 0.1, 'kilimA'],
+      [-0.18, -0.08, 'kilimB'],
+      [0.08, 0.12, 'rolled'],
+      [0.34, -0.04, 'loom'],
+      [0.54, 0.08, 'kilimB'],
     ];
     return (
       <group position={[x, 0, z]} rotation={[0, rotY, 0]}>
         <RoundedBox args={[1.42, 0.14, 0.66]} radius={0.018} smoothness={3} position={[0, 0.07, 0]} castShadow receiveShadow>
           <meshStandardMaterial {...walnutProps} />
         </RoundedBox>
-        {rolls.map(([ox, oz, idx], i) => {
-          const fab = idx === 0 ? textures.kilimA : idx === 1 ? textures.kilimB : textures.rolled;
+        {rolls.map(([ox, oz, key], i) => {
+          const fab = fabrics[key];
           return (
             <mesh
               key={i}
@@ -128,8 +152,11 @@ export function RoomProps({
             >
               <cylinderGeometry args={[0.115, 0.115, 1.85, 20]} />
               <meshPhysicalMaterial
-                map={fab.map}
-                normalMap={fab.normalMap}
+                key={fab ? `${key}-roll-${i}-loaded` : `${key}-roll-${i}-loading`}
+                map={fab?.map ?? null}
+                normalMap={fab?.normalMap ?? null}
+                roughnessMap={fab?.roughnessMap ?? null}
+                color={fab ? '#ffffff' : '#6d3528'}
                 roughness={0.92}
                 sheen={0.35}
                 sheenRoughness={0.8}
@@ -151,8 +178,11 @@ export function RoomProps({
       {/* Rounded kilim seat cushion */}
       <RoundedBox args={[0.9, 0.14, length - 0.08]} radius={0.045} smoothness={3} position={[0, 0.48, 0]} castShadow receiveShadow>
         <meshPhysicalMaterial
-          map={textures.kilimA.map}
-          normalMap={textures.kilimA.normalMap}
+          key={fabrics.kilimA ? 'sedir-seat-loaded' : 'sedir-seat-loading'}
+          map={fabrics.kilimA?.map ?? null}
+          normalMap={fabrics.kilimA?.normalMap ?? null}
+          roughnessMap={fabrics.kilimA?.roughnessMap ?? null}
+          color={fabrics.kilimA ? '#ffffff' : '#6d3528'}
           roughness={0.9}
           sheen={0.42}
           sheenRoughness={0.78}
@@ -161,7 +191,8 @@ export function RoomProps({
       </RoundedBox>
       {/* Soft rounded kilim throw pillows (no sharp boxes) */}
       {[-length * 0.33, 0, length * 0.33].map((pz, i) => {
-        const fab = Math.abs(pz) > 0.1 ? textures.kilimB : textures.kilimA;
+        const fabKey: PropFabricKey = Math.abs(pz) > 0.1 ? 'kilimB' : 'kilimA';
+        const fab = fabrics[fabKey];
         return (
           <RoundedBox
             key={i}
@@ -174,8 +205,11 @@ export function RoomProps({
             receiveShadow
           >
             <meshPhysicalMaterial
-              map={fab.map}
-              normalMap={fab.normalMap}
+              key={fab ? `${fabKey}-pillow-${i}-loaded` : `${fabKey}-pillow-${i}-loading`}
+              map={fab?.map ?? null}
+              normalMap={fab?.normalMap ?? null}
+              roughnessMap={fab?.roughnessMap ?? null}
+              color={fab ? '#ffffff' : '#6d3528'}
               roughness={0.92}
               sheen={0.45}
               sheenRoughness={0.78}
@@ -268,7 +302,7 @@ export function RoomProps({
     return (
       <group position={[0, 0, z]} rotation={[0, rotY, 0]}>
         {/* Recessed doorway panel with architectural corridor depth texture */}
-        <mesh position={[0, 1.66, 0.0]} userData={{ portalRoomId: targetRoom.id }} onClick={onPortalClick}>
+        <mesh position={[0, 1.66, 0.002]} userData={{ portalRoomId: targetRoom.id }} onClick={onPortalClick}>
           <planeGeometry args={[2.32, 3.3]} />
           <meshStandardMaterial
             map={portalDepthTex}
@@ -278,6 +312,20 @@ export function RoomProps({
             roughness={0.85}
           />
         </mesh>
+
+        {/* 15 cm deep walnut doorway casing & brushed-bronze threshold */}
+        <RoundedBox args={[0.12, 3.3, 0.15]} radius={0.012} smoothness={2} position={[-1.21, 1.65, 0.075]} castShadow receiveShadow>
+          <meshStandardMaterial {...walnutProps} />
+        </RoundedBox>
+        <RoundedBox args={[0.12, 3.3, 0.15]} radius={0.012} smoothness={2} position={[1.21, 1.65, 0.075]} castShadow receiveShadow>
+          <meshStandardMaterial {...walnutProps} />
+        </RoundedBox>
+        <RoundedBox args={[2.54, 0.14, 0.15]} radius={0.012} smoothness={2} position={[0, 3.37, 0.075]} castShadow receiveShadow>
+          <meshStandardMaterial {...walnutProps} />
+        </RoundedBox>
+        <RoundedBox args={[2.3, 0.022, 0.15]} radius={0.005} smoothness={2} position={[0, 0.011, 0.075]} receiveShadow>
+          <meshStandardMaterial color="#8f7245" metalness={0.85} roughness={0.35} />
+        </RoundedBox>
 
         {/* Beveled bronze portal sign lintel with subtle museum backlighting */}
         <group position={[0, 5.06, 0.2]} onClick={onPortalClick}>
@@ -331,23 +379,30 @@ export function RoomProps({
           {renderBrassPomegranate(4.28, 0.72, 1.98, 0.85)}
           {renderBrassPomegranate(4.72, 0.72, 1.65, 0.65)}
           {/* Draped kilim runners on flanking mezzanine balconies */}
-          {[-1, 1].map((side) => (
-            <mesh
-              key={side}
-              position={[side * 4.15, 3.7, ROOM_HALF_L - 2.18]}
-              rotation={[0, Math.PI, 0]}
-              castShadow
-            >
-              <planeGeometry args={[1.42, 1.52]} />
-              <meshPhysicalMaterial
-                map={side === -1 ? textures.kilimA.map : textures.kilimB.map}
-                normalMap={side === -1 ? textures.kilimA.normalMap : textures.kilimB.normalMap}
-                roughness={0.92}
-                sheen={0.35}
-                side={THREE.DoubleSide}
-              />
-            </mesh>
-          ))}
+          {[-1, 1].map((side) => {
+            const fabKey: PropFabricKey = side === -1 ? 'kilimA' : 'kilimB';
+            const fab = fabrics[fabKey];
+            return (
+              <mesh
+                key={side}
+                position={[side * 4.15, 3.7, ROOM_HALF_L - 2.18]}
+                rotation={[0, Math.PI, 0]}
+                castShadow
+              >
+                <planeGeometry args={[1.42, 1.52]} />
+                <meshPhysicalMaterial
+                  key={fab ? `${fabKey}-runner-${side}-loaded` : `${fabKey}-runner-${side}-loading`}
+                  map={fab?.map ?? null}
+                  normalMap={fab?.normalMap ?? null}
+                  roughnessMap={fab?.roughnessMap ?? null}
+                  color={fab ? '#ffffff' : '#6d3528'}
+                  roughness={0.92}
+                  sheen={0.35}
+                  side={THREE.DoubleSide}
+                />
+              </mesh>
+            );
+          })}
           {renderMosaicCluster(-2.2, 4.55, -1.8, 3)}
           {renderMosaicCluster(2.2, 4.55, 1.8, 3)}
         </group>
@@ -408,8 +463,11 @@ export function RoomProps({
           <mesh position={[0, 0.156, -0.2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
             <planeGeometry args={[2.72, 3.62]} />
             <meshPhysicalMaterial
-              map={textures.kilimA.map}
-              normalMap={textures.kilimA.normalMap}
+              key={fabrics.kilimA ? 'podium-carpet-loaded' : 'podium-carpet-loading'}
+              map={fabrics.kilimA?.map ?? null}
+              normalMap={fabrics.kilimA?.normalMap ?? null}
+              roughnessMap={fabrics.kilimA?.roughnessMap ?? null}
+              color={fabrics.kilimA ? '#ffffff' : '#6d3528'}
               roughness={0.9}
               sheen={0.45}
               sheenRoughness={0.75}
@@ -456,8 +514,11 @@ export function RoomProps({
             <mesh position={[0, 0.96, 0.02]} castShadow>
               <planeGeometry args={[1.52, 1.1]} />
               <meshPhysicalMaterial
-                map={textures.kilimA.map}
-                normalMap={textures.kilimA.normalMap}
+                key={fabrics.loom ? 'loom-fabric-loaded' : 'loom-fabric-loading'}
+                map={fabrics.loom?.map ?? null}
+                normalMap={fabrics.loom?.normalMap ?? null}
+                roughnessMap={fabrics.loom?.roughnessMap ?? null}
+                color={fabrics.loom ? '#ffffff' : '#6d3528'}
                 roughness={0.92}
                 sheen={0.35}
                 side={THREE.DoubleSide}
