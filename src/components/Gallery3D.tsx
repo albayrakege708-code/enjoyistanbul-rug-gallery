@@ -1,6 +1,17 @@
-import { Component, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Component,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
+import { useProgress } from '@react-three/drei';
 import type { Locale, RoomItem, RugItem, TourMode } from '../types';
 import { tLocale } from '../i18n';
 import { GalleryScene, type GalleryCameraState } from '../three/GalleryScene';
@@ -36,6 +47,92 @@ class CanvasErrorBoundary extends Component<
   }
 }
 
+interface RoomLoadingOverlayProps {
+  displayRoom: RoomItem | null;
+  isRoomLoading: boolean;
+  isFirstLoad: boolean;
+  isTransition: boolean;
+  locale: Locale;
+  t: ReturnType<typeof tLocale>;
+}
+
+function RoomLoadingOverlay({
+  displayRoom,
+  isRoomLoading,
+  isFirstLoad,
+  isTransition,
+  locale,
+  t,
+}: RoomLoadingOverlayProps) {
+  const { active, progress } = useProgress();
+  const progressId = useId();
+  const [maxProgress, setMaxProgress] = useState(0);
+  const [delayedShow, setDelayedShow] = useState(false);
+  const roomKey = displayRoom?.id ?? null;
+
+  useEffect(() => {
+    setMaxProgress(0);
+  }, [roomKey]);
+
+  useEffect(() => {
+    // Ignore stale progress=100 from prior loads when active is false
+    if (!displayRoom || !isRoomLoading || !active) return;
+    const clamped = Math.max(0, Math.min(100, Math.round(progress)));
+    setMaxProgress((prev) => (clamped > prev ? clamped : prev));
+  }, [displayRoom, isRoomLoading, active, progress]);
+
+  useEffect(() => {
+    if (!isRoomLoading) {
+      setDelayedShow(false);
+      return;
+    }
+    if (isFirstLoad || active) return;
+    const timer = window.setTimeout(() => {
+      setDelayedShow(true);
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [isRoomLoading, isFirstLoad, active]);
+
+  const isVisible = Boolean(displayRoom);
+  const showProgress =
+    isVisible &&
+    (isFirstLoad ? isRoomLoading || active : isRoomLoading && (active || delayedShow));
+  const hasDeterminate = !isRoomLoading || active || maxProgress > 0;
+  const displayPercent = !isRoomLoading ? 100 : maxProgress;
+  const percentText = locale === 'tr' ? `%${displayPercent}` : `${displayPercent}%`;
+  const eyebrowPrefix = isTransition ? t.transitionEntering : t.loadingRoom;
+
+  return (
+    <div
+      className={`room-transition-veil ${isVisible ? 'is-active' : ''}`}
+      aria-hidden={!isVisible}
+    >
+      {displayRoom && (
+        <div className="room-transition-copy" role="status" aria-live="polite">
+          <span id={progressId} className="room-transition-eyebrow">
+            {eyebrowPrefix} · {displayRoom.code[locale]}
+          </span>
+          <span className="room-transition-title">{displayRoom.title[locale]}</span>
+          {showProgress && (
+            <div className="room-load-progress">
+              <div className="room-load-meta">
+                <span>{t.loadingAssets}</span>
+                <span className="room-load-percent">{percentText}</span>
+              </div>
+              <progress
+                className="room-load-bar"
+                max={100}
+                value={hasDeterminate ? displayPercent : undefined}
+                aria-labelledby={progressId}
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Gallery3D({
   rooms,
   activeRoomId,
@@ -58,6 +155,7 @@ export function Gallery3D({
   const [nearPortalRoomId, setNearPortalRoomId] = useState<string | null>(null);
   const [isTouch, setIsTouch] = useState(false);
   const [transitionRoom, setTransitionRoom] = useState<RoomItem | null>(null);
+  const [readyRoomId, setReadyRoomId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exposure, setExposure] = useState(1.0);
   const [isSoftwareGL, setIsSoftwareGL] = useState(false);
@@ -70,7 +168,13 @@ export function Gallery3D({
   const activeRoom = rooms.find((r) => r.id === activeRoomId) ?? rooms[0];
   const prevRoom = rooms.find((r) => r.id === activeRoom.prevRoomId) ?? rooms[0];
   const nextRoom = rooms.find((r) => r.id === activeRoom.nextRoomId) ?? rooms[0];
-  const roomRugs = rugs.filter((r) => r.roomId === activeRoom.id);
+  const roomRugs = useMemo(
+    () => rugs.filter((r) => r.roomId === activeRoom.id),
+    [rugs, activeRoom.id]
+  );
+
+  const isRoomLoading = readyRoomId !== activeRoom.id;
+  const displayRoom = transitionRoom ?? (isRoomLoading ? activeRoom : null);
 
   const controlsRef = useRef<GalleryCameraState>({
     x: 0,
@@ -89,6 +193,7 @@ export function Gallery3D({
   const pendingFocusRef = useRef<string | null>(focusRugId);
   const onFocusHandledRef = useRef(onFocusHandled);
   const pausedRef = useRef(paused);
+  const roomSwapTimerRef = useRef<number | null>(null);
   const transitionTimerRef = useRef<number | null>(null);
   const invalidateRef = useRef<(() => void) | null>(null);
 
@@ -106,6 +211,7 @@ export function Gallery3D({
 
   useEffect(() => {
     return () => {
+      if (roomSwapTimerRef.current) window.clearTimeout(roomSwapTimerRef.current);
       if (transitionTimerRef.current) window.clearTimeout(transitionTimerRef.current);
     };
   }, []);
@@ -151,11 +257,14 @@ export function Gallery3D({
       controlsRef.current.nearPortalRoomId = null;
       sceneReadyRef.current = false;
       setTransitionRoom(target);
+      if (roomSwapTimerRef.current) window.clearTimeout(roomSwapTimerRef.current);
       if (transitionTimerRef.current) window.clearTimeout(transitionTimerRef.current);
-      window.setTimeout(() => {
+      roomSwapTimerRef.current = window.setTimeout(() => {
+        roomSwapTimerRef.current = null;
         onChangeRoom(targetRoomId);
       }, 220);
       transitionTimerRef.current = window.setTimeout(() => {
+        transitionTimerRef.current = null;
         setTransitionRoom(null);
       }, 650);
     },
@@ -171,17 +280,21 @@ export function Gallery3D({
     controlsRef.current.glide = null;
   }, [activeRoomId]);
 
-  const handleRoomReady = useCallback(() => {
-    sceneReadyRef.current = true;
-    const pendingId = pendingFocusRef.current;
-    if (pendingId) {
-      const targetRug = roomRugs.find((r) => r.id === pendingId);
-      if (targetRug) {
-        glideToRug(targetRug);
-        onFocusHandledRef.current();
+  const handleRoomReady = useCallback(
+    (loadedRoomId: string) => {
+      sceneReadyRef.current = true;
+      setReadyRoomId(loadedRoomId);
+      const pendingId = pendingFocusRef.current;
+      if (pendingId) {
+        const targetRug = roomRugs.find((r) => r.id === pendingId);
+        if (targetRug) {
+          glideToRug(targetRug);
+          onFocusHandledRef.current();
+        }
       }
-    }
-  }, [roomRugs, glideToRug]);
+    },
+    [roomRugs, glideToRug]
+  );
 
   // Glide to focused rug when navigating from Rooms or Magazine
   useEffect(() => {
@@ -408,20 +521,15 @@ export function Gallery3D({
         </CanvasErrorBoundary>
       </div>
 
-      {/* Architectural Room Transition Curtain */}
-      <div
-        className={`room-transition-veil ${transitionRoom ? 'is-active' : ''}`}
-        aria-hidden={!transitionRoom}
-      >
-        {transitionRoom && (
-          <div className="room-transition-copy">
-            <span className="room-transition-eyebrow">
-              {t.transitionEntering} · {transitionRoom.code[locale]}
-            </span>
-            <span className="room-transition-title">{transitionRoom.title[locale]}</span>
-          </div>
-        )}
-      </div>
+      {/* Architectural Room Transition Curtain & Loading Progress */}
+      <RoomLoadingOverlay
+        displayRoom={displayRoom}
+        isRoomLoading={isRoomLoading}
+        isFirstLoad={readyRoomId === null}
+        isTransition={Boolean(transitionRoom)}
+        locale={locale}
+        t={t}
+      />
 
       <div className="gallery-top-caption">
         <div className="gallery-caption-card">
