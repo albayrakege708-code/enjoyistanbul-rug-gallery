@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ROOMS } from '../shared/rooms.mjs';
 import { RUGS, STORE_INFO } from '../shared/rugs.mjs';
 import { ARTICLES, CURATOR_LETTER, DYE_ATLAS, MOTIF_LEXICON } from '../shared/articles.mjs';
@@ -51,6 +51,13 @@ export function App() {
   const [activeRoomId, setActiveRoomId] = useState<string>((ROOMS as RoomItem[])[0].id);
   const [activeRugId, setActiveRugId] = useState<string | null>(null);
   const [focusRugId, setFocusRugId] = useState<string | null>(null);
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
+  );
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const contactPopoverRef = useRef<HTMLDivElement>(null);
 
   const rooms = ROOMS as RoomItem[];
   const rugs = RUGS as RugItem[];
@@ -88,6 +95,65 @@ export function App() {
       void import(/* @vite-ignore */ polyfillUrl);
     }
   }, []);
+
+  useLayoutEffect(() => {
+    const menuEl = mobileMenuRef.current;
+    if (!menuEl) return;
+
+    const mql = window.matchMedia('(max-width: 768px)');
+    const syncPopoverMode = () => {
+      setIsMobileViewport(mql.matches);
+      if (mql.matches) {
+        if (!menuEl.hasAttribute('popover')) {
+          menuEl.setAttribute('popover', 'auto');
+        }
+      } else {
+        if (menuEl.matches(':popover-open') && typeof menuEl.hidePopover === 'function') {
+          menuEl.hidePopover();
+        }
+        menuEl.removeAttribute('popover');
+        setMobileMenuOpen(false);
+      }
+    };
+
+    syncPopoverMode();
+    mql.addEventListener('change', syncPopoverMode);
+    return () => mql.removeEventListener('change', syncPopoverMode);
+  }, []);
+
+  useEffect(() => {
+    const menuEl = mobileMenuRef.current;
+    const contactEl = contactPopoverRef.current;
+    const onMenuToggle = (e: Event) => {
+      const state = (e as Event & { newState?: string }).newState;
+      setMobileMenuOpen(state ? state === 'open' : Boolean(menuEl?.matches(':popover-open')));
+    };
+    const onContactToggle = (e: Event) => {
+      const state = (e as Event & { newState?: string }).newState;
+      setContactOpen(state ? state === 'open' : Boolean(contactEl?.matches(':popover-open')));
+    };
+    menuEl?.addEventListener('toggle', onMenuToggle);
+    contactEl?.addEventListener('toggle', onContactToggle);
+    return () => {
+      menuEl?.removeEventListener('toggle', onMenuToggle);
+      contactEl?.removeEventListener('toggle', onContactToggle);
+    };
+  }, []);
+
+  const closeMobileMenu = useCallback(() => {
+    const menuEl = mobileMenuRef.current;
+    if (menuEl && menuEl.matches(':popover-open') && typeof menuEl.hidePopover === 'function') {
+      menuEl.hidePopover();
+    }
+  }, []);
+
+  const handleMobileContactClick = useCallback(() => {
+    closeMobileMenu();
+    const contactEl = contactPopoverRef.current;
+    if (contactEl && typeof contactEl.showPopover === 'function') {
+      contactEl.showPopover();
+    }
+  }, [closeMobileMenu]);
 
   // Modern Web Guidance two-state toggle semantics: Gece Turu (default) <-> Gündüz Turu
   const toggleTourMode = useCallback(() => {
@@ -135,6 +201,7 @@ export function App() {
           className="brand-mark"
           onClick={() => {
             setView('gallery');
+            closeMobileMenu();
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         >
@@ -142,91 +209,153 @@ export function App() {
           <span className="brand-sub">{t.brandSub}</span>
         </button>
 
-        <nav className="header-nav" aria-label="Main navigation">
-          <button
-            type="button"
-            className="nav-link"
-            aria-current={view === 'gallery' ? 'page' : undefined}
-            onClick={() => setView('gallery')}
-          >
-            {t.navGallery}
-          </button>
-          <button
-            type="button"
-            className="nav-link"
-            aria-current={view === 'rooms' ? 'page' : undefined}
-            onClick={() => {
-              setView('rooms');
-              window.scrollTo({ top: 0 });
-            }}
-          >
-            {t.navRooms}
-          </button>
-          <button
-            type="button"
-            className="nav-link"
-            aria-current={view === 'magazine' ? 'page' : undefined}
-            onClick={() => {
-              setView('magazine');
-              window.scrollTo({ top: 0 });
-            }}
-          >
-            {t.navMagazine}
-          </button>
-        </nav>
+        <button
+          type="button"
+          className="menu-toggle"
+          aria-label={mobileMenuOpen ? t.closeMenu : t.openMenu}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="mobile-nav-menu"
+          {...({
+            popovertarget: 'mobile-nav-menu',
+            popovertargetaction: 'toggle',
+          } as Record<string, string>)}
+        >
+          {mobileMenuOpen ? (
+            <svg
+              className="menu-toggle-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          ) : (
+            <svg
+              className="menu-toggle-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              aria-hidden="true"
+            >
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          )}
+        </button>
 
-        <div className="header-controls">
-          <button
-            type="button"
-            className="tour-toggle"
-            onClick={toggleTourMode}
-            aria-label={tourMode === 'day' ? t.switchToNight : t.switchToDay}
-            title={tourMode === 'day' ? t.switchToNight : t.switchToDay}
-          >
-            {tourMode === 'day' ? (
-              <svg className="tour-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-                <circle cx="12" cy="12" r="4.5" />
-                <path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" />
-              </svg>
-            ) : (
-              <svg className="tour-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-                <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z" />
-              </svg>
-            )}
-            <span className="tour-label">{tourMode === 'day' ? t.tourDay : t.tourNight}</span>
-          </button>
-
-          <div className="locale-toggle" role="group" aria-label="Language">
+        <div id="mobile-nav-menu" ref={mobileMenuRef} className="header-menu">
+          <nav className="header-nav" aria-label="Main navigation">
             <button
               type="button"
-              className="locale-btn"
-              aria-pressed={locale === 'tr'}
-              onClick={() => setLocale('tr')}
+              className="nav-link"
+              aria-current={view === 'gallery' ? 'page' : undefined}
+              onClick={() => {
+                setView('gallery');
+                closeMobileMenu();
+              }}
             >
-              TR
+              {t.navGallery}
             </button>
             <button
               type="button"
-              className="locale-btn"
-              aria-pressed={locale === 'en'}
-              onClick={() => setLocale('en')}
+              className="nav-link"
+              aria-current={view === 'rooms' ? 'page' : undefined}
+              onClick={() => {
+                setView('rooms');
+                closeMobileMenu();
+                window.scrollTo({ top: 0 });
+              }}
             >
-              EN
+              {t.navRooms}
+            </button>
+            <button
+              type="button"
+              className="nav-link"
+              aria-current={view === 'magazine' ? 'page' : undefined}
+              onClick={() => {
+                setView('magazine');
+                closeMobileMenu();
+                window.scrollTo({ top: 0 });
+              }}
+            >
+              {t.navMagazine}
+            </button>
+          </nav>
+
+          <div className="header-controls">
+            <button
+              type="button"
+              className="tour-toggle"
+              onClick={toggleTourMode}
+              aria-label={tourMode === 'day' ? t.switchToNight : t.switchToDay}
+              title={tourMode === 'day' ? t.switchToNight : t.switchToDay}
+            >
+              {tourMode === 'day' ? (
+                <svg
+                  className="tour-icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="4.5" />
+                  <path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" />
+                </svg>
+              ) : (
+                <svg
+                  className="tour-icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  aria-hidden="true"
+                >
+                  <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z" />
+                </svg>
+              )}
+              <span className="tour-label">{tourMode === 'day' ? t.tourDay : t.tourNight}</span>
+            </button>
+
+            <div className="locale-toggle" role="group" aria-label="Language">
+              <button
+                type="button"
+                className="locale-btn"
+                aria-pressed={locale === 'tr'}
+                onClick={() => setLocale('tr')}
+              >
+                TR
+              </button>
+              <button
+                type="button"
+                className="locale-btn"
+                aria-pressed={locale === 'en'}
+                onClick={() => setLocale('en')}
+              >
+                EN
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="contact-pill"
+              aria-controls="sirkeci-contact"
+              aria-expanded={contactOpen}
+              {...(isMobileViewport
+                ? { onClick: handleMobileContactClick }
+                : ({ popovertarget: 'sirkeci-contact' } as Record<string, string>))}
+            >
+              {t.contactButton}
             </button>
           </div>
-
-          <button
-            type="button"
-            className="contact-pill"
-            {...({ popovertarget: 'sirkeci-contact' } as Record<string, string>)}
-          >
-            {t.contactButton}
-          </button>
         </div>
       </header>
 
       <div
         id="sirkeci-contact"
+        ref={contactPopoverRef}
         className="contact-popover"
         {...({ popover: 'auto' } as Record<string, string>)}
       >
