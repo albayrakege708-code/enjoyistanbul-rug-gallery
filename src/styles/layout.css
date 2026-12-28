@@ -511,6 +511,95 @@
   color: #f4ede0;
 }
 
+.room-load-progress {
+  width: min(320px, 76vw);
+  margin-top: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.room-load-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: #b3a796;
+}
+
+.room-load-percent {
+  font-variant-numeric: tabular-nums;
+  color: #d2ae6d;
+}
+
+.room-load-bar {
+  appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  container-type: inline-size;
+  inline-size: 100%;
+  block-size: 4px;
+  --progress-bar-radius: 999px;
+  --progress-bar-track: rgba(244, 237, 224, 0.14);
+  --progress-bar-fill: #d2ae6d;
+  --progress-bar-indeterminate-size: 32%;
+  --progress-bar-indeterminate-animation-duration: 1.5s;
+  border-radius: var(--progress-bar-radius);
+  background: var(--progress-bar-track);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-load-bar {
+    --progress-bar-indeterminate-animation-duration: 8s;
+  }
+}
+
+.room-load-bar:indeterminate {
+  --progress-bar-animation: var(
+    --progress-bar-indeterminate-animation,
+    room-progress-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear
+  );
+}
+
+.room-load-bar:dir(rtl):indeterminate {
+  --progress-bar-indeterminate-animation: room-progress-indeterminate
+    var(--progress-bar-indeterminate-animation-duration) infinite linear reverse;
+}
+
+.room-load-bar::-webkit-progress-bar {
+  background: transparent;
+}
+
+.room-load-bar::-webkit-progress-value {
+  background: var(--progress-bar-fill);
+  border-radius: var(--progress-bar-radius);
+  transition: inline-size 0.22s var(--ease-museum);
+  animation: var(--progress-bar-animation, revert-rule);
+}
+
+.room-load-bar::-moz-progress-bar {
+  background: var(--progress-bar-fill);
+  border-radius: var(--progress-bar-radius);
+  transition: inline-size 0.22s var(--ease-museum);
+  animation: var(--progress-bar-animation, revert-rule);
+}
+
+@keyframes room-progress-indeterminate {
+  from,
+  to {
+    inline-size: var(--progress-bar-indeterminate-size);
+    margin-right: auto;
+  }
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 100cqi;
+  }
+}
+
 .portal-prompt {
   border-color: var(--accent-brass);
 }

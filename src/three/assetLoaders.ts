@@ -1,18 +1,36 @@
 import * as THREE from 'three';
+import { useGLTF } from '@react-three/drei';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import type { RoomItem, TourMode } from '../types';
+import { ROOM_PBR_RECIPES } from './roomConstants';
 
 let ktx2Loader: KTX2Loader | null = null;
 let dracoLoader: DRACOLoader | null = null;
 let gltfLoader: GLTFLoader | null = null;
 let detectedFor: THREE.WebGLRenderer | null = null;
 
+// Dedicated silent manager so background room preloads do not drive foreground useProgress()
+const bgLoadingManager = new THREE.LoadingManager();
+let bgKtx2Loader: KTX2Loader | null = null;
+let bgDetectedFor: THREE.WebGLRenderer | null = null;
+const preloadedGlbUrls = new Set<string>();
+
 const ASSET_VERSION = 'v3.10';
+export const DRACO_DECODER_PATH = '/transcoders/draco/';
 
 function withVersion(url: string): string {
   return url.includes('?') ? `${url}&v=${ASSET_VERSION}` : `${url}?v=${ASSET_VERSION}`;
+}
+
+export function getRoomGLBUrl(roomId: string): string {
+  return withVersion(`/models/room-${roomId}.glb`);
+}
+
+export function getRoomLightmapUrl(roomId: string, tourMode: TourMode): string {
+  return withVersion(`/models/lightmaps/room-${roomId}-${tourMode}.ktx2`);
 }
 
 const ktx2Cache = new Map<string, Promise<THREE.CompressedTexture>>();
@@ -30,7 +48,7 @@ export function ensureLoaders(gl: THREE.WebGLRenderer) {
   }
   if (!dracoLoader) {
     dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath('/transcoders/draco/');
+    dracoLoader.setDecoderPath(DRACO_DECODER_PATH);
   }
   if (!gltfLoader) {
     gltfLoader = new GLTFLoader();
@@ -38,6 +56,24 @@ export function ensureLoaders(gl: THREE.WebGLRenderer) {
     gltfLoader.setKTX2Loader(ktx2Loader);
   }
   return { ktx2Loader, gltfLoader };
+}
+
+function ensureBackgroundKTX2Loader(gl: THREE.WebGLRenderer): KTX2Loader {
+  if (!bgKtx2Loader) {
+    bgKtx2Loader = new KTX2Loader(bgLoadingManager);
+    bgKtx2Loader.setTranscoderPath('/transcoders/basis/');
+    bgKtx2Loader.setWorkerLimit(1);
+  }
+  if (bgDetectedFor !== gl) {
+    bgKtx2Loader.detectSupport(gl);
+    bgDetectedFor = gl;
+  }
+  return bgKtx2Loader;
+}
+
+export function configureRoomGLTFLoader(gl: THREE.WebGLRenderer, loader: GLTFLoader): void {
+  const { ktx2Loader: ktx2 } = ensureLoaders(gl);
+  loader.setKTX2Loader(ktx2);
 }
 
 export function loadKTX2Texture(
@@ -57,6 +93,9 @@ export function loadKTX2Texture(
   if (!basePromise) {
     basePromise = loader.loadAsync(url);
     ktx2Cache.set(url, basePromise);
+    basePromise.catch(() => {
+      if (ktx2Cache.get(url) === basePromise) ktx2Cache.delete(url);
+    });
   }
   return basePromise.then((source) => {
     const tex = source.clone();
@@ -135,8 +174,59 @@ export function loadDracoGLB(gl: THREE.WebGLRenderer, url: string): Promise<GLTF
   if (!p) {
     p = loader.loadAsync(versioned);
     gltfCache.set(versioned, p);
+    p.catch(() => {
+      if (gltfCache.get(versioned) === p) gltfCache.delete(versioned);
+    });
   }
   return p;
+}
+
+/** Preloads the next room's Draco GLB and KTX2 PBR + lightmap textures silently in the background. */
+export function preloadRoomAssets(
+  gl: THREE.WebGLRenderer,
+  room: RoomItem,
+  tourMode: TourMode
+): () => void {
+  const glbUrl = getRoomGLBUrl(room.id);
+  if (!preloadedGlbUrls.has(glbUrl)) {
+    preloadedGlbUrls.add(glbUrl);
+    useGLTF.preload(glbUrl, DRACO_DECODER_PATH, false, (loader) => {
+      const gltf = loader as unknown as GLTFLoader;
+      gltf.manager = bgLoadingManager;
+      gltf.setKTX2Loader(ensureBackgroundKTX2Loader(gl));
+    });
+  }
+
+  const recipe = ROOM_PBR_RECIPES[room.architectureStyle];
+  const baseNames = new Set([recipe.wall, recipe.pier, recipe.floor]);
+  const ktx2Urls: string[] = [];
+  for (const base of baseNames) {
+    ktx2Urls.push(
+      withVersion(`/textures/pbr/${base}_diff.ktx2`),
+      withVersion(`/textures/pbr/${base}_nor.ktx2`),
+      withVersion(`/textures/pbr/${base}_arm.ktx2`)
+    );
+  }
+  ktx2Urls.push(getRoomLightmapUrl(room.id, tourMode));
+
+  let cancelled = false;
+  void (async () => {
+    const bgLoader = ensureBackgroundKTX2Loader(gl);
+    for (const versionedUrl of ktx2Urls) {
+      if (cancelled) break;
+      if (ktx2Cache.has(versionedUrl)) continue;
+      const p = bgLoader.loadAsync(versionedUrl);
+      ktx2Cache.set(versionedUrl, p);
+      p.catch(() => {
+        if (ktx2Cache.get(versionedUrl) === p) ktx2Cache.delete(versionedUrl);
+      });
+      await p.catch(() => null);
+    }
+  })();
+
+  return () => {
+    cancelled = true;
+  };
 }
 
 /** Loads a CC0 Poly Haven HDRI and converts it to a PMREM environment map once. */

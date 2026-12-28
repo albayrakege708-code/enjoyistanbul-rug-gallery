@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
+import { useGLTF } from '@react-three/drei';
+import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   Bloom,
   BrightnessContrast,
@@ -14,10 +16,13 @@ import {
 import { BlendFunction, ToneMappingMode } from 'postprocessing';
 import type { Locale, RoomItem, RugItem, TourMode } from '../types';
 import {
-  loadDracoGLB,
+  configureRoomGLTFLoader,
+  DRACO_DECODER_PATH,
+  getRoomGLBUrl,
   loadGalleryEnvironmentHDR,
   loadLightmapKTX2,
   loadPBRSet,
+  preloadRoomAssets,
   type LoadedPBRSet,
 } from './assetLoaders';
 import {
@@ -72,8 +77,27 @@ interface GallerySceneProps {
   onNearPortal: (roomId: string | null) => void;
   onClickRug: (rugId: string) => void;
   onEnterPortal: (roomId: string) => void;
-  onRoomReady: () => void;
+  onRoomReady: (roomId: string) => void;
   onRegisterInvalidate?: (fn: () => void) => void;
+}
+
+interface RoomGLBLoaderProps {
+  roomId: string;
+  url: string;
+  gl: THREE.WebGLRenderer;
+  onLoaded: (roomId: string, scene: THREE.Group) => void;
+}
+
+function RoomGLBLoader({ roomId, url, gl, onLoaded }: RoomGLBLoaderProps) {
+  const gltf = useGLTF(url, DRACO_DECODER_PATH, false, (loader) => {
+    configureRoomGLTFLoader(gl, loader as unknown as GLTFLoader);
+  });
+
+  useEffect(() => {
+    onLoaded(roomId, gltf.scene);
+  }, [roomId, gltf.scene, onLoaded]);
+
+  return null;
 }
 
 export function GalleryScene({
@@ -101,10 +125,29 @@ export function GalleryScene({
   const [roomRoot, setRoomRoot] = useState<THREE.Object3D | null>(null);
   const [floorPBR, setFloorPBR] = useState<LoadedPBRSet | null>(null);
   const [walnutPBR, setWalnutPBR] = useState<LoadedPBRSet | null>(null);
+  const [loadedGLB, setLoadedGLB] = useState<{ roomId: string; scene: THREE.Group } | null>(null);
+  const [roomTextures, setRoomTextures] = useState<{
+    roomId: string;
+    wallSet: LoadedPBRSet;
+    pierSet: LoadedPBRSet;
+    floorSet: LoadedPBRSet;
+    woodSet: LoadedPBRSet;
+    lmTex: THREE.CompressedTexture;
+  } | null>(null);
   const materialsRef = useRef<THREE.MeshStandardMaterial[]>([]);
   const lightmapTexRef = useRef<THREE.CompressedTexture | null>(null);
+  const loadedLightmapKeyRef = useRef<string | null>(null);
+  const onRoomReadyRef = useRef(onRoomReady);
+  onRoomReadyRef.current = onRoomReady;
+  const tourModeRef = useRef(tourMode);
+  tourModeRef.current = tourMode;
   const prevCamRef = useRef({ x: 0, z: 4.5, yaw: 0, pitch: 0.02 });
   const settleFramesRef = useRef(0);
+
+  const roomGlbUrl = useMemo(() => getRoomGLBUrl(room.id), [room.id]);
+  const handleGLBLoaded = useCallback((roomId: string, glbScene: THREE.Group) => {
+    setLoadedGLB({ roomId, scene: glbScene });
+  }, []);
 
   useEffect(() => {
     onRegisterInvalidate?.(invalidate);
@@ -140,24 +183,25 @@ export function GalleryScene({
     scene.fog = new THREE.FogExp2(isNight ? '#110d0a' : '#e9e1d4', isNight ? 0.008 : 0.005);
   }, [scene, isNight]);
 
-  // Load room Draco GLB + KTX2 PBR sets (wall, pier, floor, walnut) + initial UV2 baked lightmap
+  // Effect A: Load KTX2 PBR sets (wall, pier, floor, walnut) + initial UV2 baked lightmap in parallel with RoomGLBLoader
   useEffect(() => {
     let cancelled = false;
-    const toDispose: Array<{ dispose: () => void }> = [];
+    const ownedTextures: Array<{ dispose: () => void }> = [];
+    const initialTourMode = tourModeRef.current;
 
     // Clear previous room/floor immediately so Reflector & EffectComposer never bind disposed textures
     setRoomRoot(null);
     setFloorPBR(null);
+    setRoomTextures(null);
 
-    const loadAll = async () => {
+    const loadTextures = async () => {
       try {
-        const [gltf, wallSet, pierSet, floorSet, woodSet, lmTex] = await Promise.all([
-          loadDracoGLB(gl, `/models/room-${room.id}.glb`),
+        const [wallSet, pierSet, floorSet, woodSet, lmTex] = await Promise.all([
           loadPBRSet(gl, recipe.wall, 1, 1),
           loadPBRSet(gl, recipe.pier, 1, 1),
           loadPBRSet(gl, recipe.floor, recipe.floorRepeat[0], recipe.floorRepeat[1]),
           loadPBRSet(gl, 'american_walnut_veneer', 1, 1),
-          loadLightmapKTX2(gl, `/models/lightmaps/room-${room.id}-${tourMode}.ktx2`),
+          loadLightmapKTX2(gl, `/models/lightmaps/room-${room.id}-${initialTourMode}.ktx2`),
         ]);
 
         if (cancelled) {
@@ -169,161 +213,182 @@ export function GalleryScene({
           return;
         }
 
-        toDispose.push(wallSet, pierSet, floorSet, woodSet);
+        ownedTextures.push(wallSet, pierSet, floorSet, woodSet);
         lightmapTexRef.current = lmTex;
-
-        const cloned = gltf.scene.clone(true);
-        const boundMats: THREE.MeshStandardMaterial[] = [];
-
-        const makeBoundArchMat = (
-          pbr: LoadedPBRSet,
-          tint: string,
-          roughness: number,
-          normalScale: number
-        ) => {
-          const mat = new THREE.MeshStandardMaterial({
-            color: tint,
-            map: pbr.map,
-            normalMap: pbr.normalMap,
-            normalScale: new THREE.Vector2(normalScale, normalScale),
-            // Omit armMap aoMap here because Cycles UV2 lightMap already includes full raytraced AO
-            roughnessMap: pbr.armMap,
-            roughness,
-            metalness: 0.0,
-            lightMap: lmTex,
-            lightMapIntensity: tourMode === 'night' ? 3.0 : 4.6,
-          });
-          boundMats.push(mat);
-          toDispose.push(mat);
-          return mat;
-        };
-
-        const matWall = makeBoundArchMat(wallSet, recipe.wallTint, 1.0, recipe.wallNormalScale);
-        const matVault = new THREE.MeshStandardMaterial({
-          color: '#fcf5ec',
-          map: wallSet.map,
-          normalMap: wallSet.normalMap,
-          normalScale: new THREE.Vector2(
-            recipe.wallNormalScale * 0.22,
-            recipe.wallNormalScale * 0.22
-          ),
-          roughness: 0.92,
-          metalness: 0.0,
-          lightMap: lmTex,
-          lightMapIntensity: tourMode === 'night' ? 3.8 : 5.2,
-        });
-        boundMats.push(matVault);
-        toDispose.push(matVault);
-        const matPier = makeBoundArchMat(pierSet, recipe.pierTint, 1.0, 1.1);
-        const matWood = makeBoundArchMat(woodSet, '#d4bc9e', 0.88, 0.85);
-        const matBrass = new THREE.MeshStandardMaterial({
-          color: '#d4ac62',
-          metalness: 1.0,
-          roughness: 0.3,
-        });
-        const matBronze = new THREE.MeshStandardMaterial({
-          color: '#2a221c',
-          metalness: 1.0,
-          roughness: 0.36,
-        });
-        toDispose.push(matBrass, matBronze);
-
-        let meshIdx = 0;
-        const slotOrder = ROOM_PRIM_SLOTS[room.id] ?? [];
-        cloned.traverse((obj) => {
-          if (!(obj instanceof THREE.Mesh)) return;
-          if (!obj.geometry.attributes.uv1 && obj.geometry.attributes.uv) {
-            obj.geometry.setAttribute('uv1', obj.geometry.attributes.uv.clone());
-          }
-          obj.receiveShadow = true;
-          const origName = Array.isArray(obj.material)
-            ? obj.material[0]?.name ?? ''
-            : obj.material?.name ?? '';
-
-          let slot: 'wall' | 'pier' | 'vault' | 'wood' | 'brass' | 'bronze';
-          if (origName.includes('mat_wall')) slot = 'wall';
-          else if (origName.includes('mat_vault')) slot = 'vault';
-          else if (origName.includes('mat_pier')) slot = 'pier';
-          else if (origName.includes('mat_wood')) slot = 'wood';
-          else if (origName.includes('mat_brass')) slot = 'brass';
-          else if (origName.includes('mat_bronze')) slot = 'bronze';
-          else slot = slotOrder[meshIdx] ?? 'pier';
-          meshIdx += 1;
-
-          if (slot === 'wall') {
-            obj.material = matWall;
-          } else if (slot === 'vault') {
-            obj.material = matVault;
-          } else if (slot === 'pier') {
-            obj.material = matPier;
-            obj.castShadow = true;
-          } else if (slot === 'wood') {
-            obj.material = matWood;
-            obj.castShadow = true;
-          } else if (slot === 'brass') {
-            obj.material = matBrass;
-          } else {
-            obj.material = matBronze;
-          }
-        });
-
-        // Seal the upper lunette gap between flat north/south end walls (y=6.1) and barrel vault apex (y=7.1)
-        if (
-          room.architectureStyle === 'brick-mezzanine' ||
-          room.architectureStyle === 'roman-vault'
-        ) {
-          const lunetteGeo = new THREE.PlaneGeometry(ROOM_HALF_W * 2, 1.6);
-          const luv = lunetteGeo.attributes.uv;
-          if (luv) {
-            for (let i = 0; i < luv.count; i++) {
-              luv.setXY(i, luv.getX(i) * 6.8, luv.getY(i) * 0.8);
-            }
-            luv.needsUpdate = true;
-          }
-          const lunetteMat = new THREE.MeshStandardMaterial({
-            color: recipe.wallTint,
-            map: wallSet.map,
-            normalMap: wallSet.normalMap,
-            normalScale: new THREE.Vector2(
-              recipe.wallNormalScale * 0.5,
-              recipe.wallNormalScale * 0.5
-            ),
-            roughness: 0.92,
-            metalness: 0.0,
-          });
-          const northLunette = new THREE.Mesh(lunetteGeo, lunetteMat);
-          northLunette.position.set(0, 6.6, -ROOM_HALF_L - 0.03);
-          northLunette.receiveShadow = true;
-          const southLunette = new THREE.Mesh(lunetteGeo, lunetteMat);
-          southLunette.position.set(0, 6.6, ROOM_HALF_L + 0.03);
-          southLunette.rotation.y = Math.PI;
-          southLunette.receiveShadow = true;
-          cloned.add(northLunette, southLunette);
-          toDispose.push(lunetteGeo, lunetteMat);
-        }
-
-        materialsRef.current = boundMats;
-        setFloorPBR(floorSet);
-        setWalnutPBR(woodSet);
-        setRoomRoot(cloned);
-        onRoomReady();
+        loadedLightmapKeyRef.current = `${room.id}:${initialTourMode}`;
+        setRoomTextures({ roomId: room.id, wallSet, pierSet, floorSet, woodSet, lmTex });
       } catch (err) {
-        console.error(`Failed loading room ${room.id}:`, err);
+        console.error(`Failed loading textures for room ${room.id}:`, err);
       }
     };
 
-    void loadAll();
+    void loadTextures();
     return () => {
       cancelled = true;
       materialsRef.current = [];
       lightmapTexRef.current?.dispose();
       lightmapTexRef.current = null;
+      loadedLightmapKeyRef.current = null;
+      ownedTextures.forEach((d) => d.dispose());
+    };
+  }, [gl, room.id, recipe]);
+
+  // Effect B: Clone GLB scene, bind PBR + baked lightmap materials, and seal lunette gaps once both GLB and textures are ready
+  useEffect(() => {
+    if (!loadedGLB || loadedGLB.roomId !== room.id || !roomTextures || roomTextures.roomId !== room.id) {
+      return;
+    }
+
+    const toDispose: Array<{ dispose: () => void }> = [];
+    const { wallSet, pierSet, floorSet, woodSet } = roomTextures;
+    const lmTex = lightmapTexRef.current ?? roomTextures.lmTex;
+    const nightNow = tourModeRef.current === 'night';
+    const cloned = loadedGLB.scene.clone(true);
+    const boundMats: THREE.MeshStandardMaterial[] = [];
+
+    const makeBoundArchMat = (
+      pbr: LoadedPBRSet,
+      tint: string,
+      roughness: number,
+      normalScale: number
+    ) => {
+      const mat = new THREE.MeshStandardMaterial({
+        color: tint,
+        map: pbr.map,
+        normalMap: pbr.normalMap,
+        normalScale: new THREE.Vector2(normalScale, normalScale),
+        // Omit armMap aoMap here because Cycles UV2 lightMap already includes full raytraced AO
+        roughnessMap: pbr.armMap,
+        roughness,
+        metalness: 0.0,
+        lightMap: lmTex,
+        lightMapIntensity: nightNow ? 3.0 : 4.6,
+      });
+      boundMats.push(mat);
+      toDispose.push(mat);
+      return mat;
+    };
+
+    const matWall = makeBoundArchMat(wallSet, recipe.wallTint, 1.0, recipe.wallNormalScale);
+    const matVault = new THREE.MeshStandardMaterial({
+      color: '#fcf5ec',
+      map: wallSet.map,
+      normalMap: wallSet.normalMap,
+      normalScale: new THREE.Vector2(
+        recipe.wallNormalScale * 0.22,
+        recipe.wallNormalScale * 0.22
+      ),
+      roughness: 0.92,
+      metalness: 0.0,
+      lightMap: lmTex,
+      lightMapIntensity: nightNow ? 3.8 : 5.2,
+    });
+    boundMats.push(matVault);
+    toDispose.push(matVault);
+    const matPier = makeBoundArchMat(pierSet, recipe.pierTint, 1.0, 1.1);
+    const matWood = makeBoundArchMat(woodSet, '#d4bc9e', 0.88, 0.85);
+    const matBrass = new THREE.MeshStandardMaterial({
+      color: '#d4ac62',
+      metalness: 1.0,
+      roughness: 0.3,
+    });
+    const matBronze = new THREE.MeshStandardMaterial({
+      color: '#2a221c',
+      metalness: 1.0,
+      roughness: 0.36,
+    });
+    toDispose.push(matBrass, matBronze);
+
+    let meshIdx = 0;
+    const slotOrder = ROOM_PRIM_SLOTS[room.id] ?? [];
+    cloned.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      if (!obj.geometry.attributes.uv1 && obj.geometry.attributes.uv) {
+        obj.geometry.setAttribute('uv1', obj.geometry.attributes.uv.clone());
+      }
+      obj.receiveShadow = true;
+      const origName = Array.isArray(obj.material)
+        ? obj.material[0]?.name ?? ''
+        : obj.material?.name ?? '';
+
+      let slot: 'wall' | 'pier' | 'vault' | 'wood' | 'brass' | 'bronze';
+      if (origName.includes('mat_wall')) slot = 'wall';
+      else if (origName.includes('mat_vault')) slot = 'vault';
+      else if (origName.includes('mat_pier')) slot = 'pier';
+      else if (origName.includes('mat_wood')) slot = 'wood';
+      else if (origName.includes('mat_brass')) slot = 'brass';
+      else if (origName.includes('mat_bronze')) slot = 'bronze';
+      else slot = slotOrder[meshIdx] ?? 'pier';
+      meshIdx += 1;
+
+      if (slot === 'wall') {
+        obj.material = matWall;
+      } else if (slot === 'vault') {
+        obj.material = matVault;
+      } else if (slot === 'pier') {
+        obj.material = matPier;
+        obj.castShadow = true;
+      } else if (slot === 'wood') {
+        obj.material = matWood;
+        obj.castShadow = true;
+      } else if (slot === 'brass') {
+        obj.material = matBrass;
+      } else {
+        obj.material = matBronze;
+      }
+    });
+
+    // Seal the upper lunette gap between flat north/south end walls (y=6.1) and barrel vault apex (y=7.1)
+    if (
+      room.architectureStyle === 'brick-mezzanine' ||
+      room.architectureStyle === 'roman-vault'
+    ) {
+      const lunetteGeo = new THREE.PlaneGeometry(ROOM_HALF_W * 2, 1.6);
+      const luv = lunetteGeo.attributes.uv;
+      if (luv) {
+        for (let i = 0; i < luv.count; i++) {
+          luv.setXY(i, luv.getX(i) * 6.8, luv.getY(i) * 0.8);
+        }
+        luv.needsUpdate = true;
+      }
+      const lunetteMat = new THREE.MeshStandardMaterial({
+        color: recipe.wallTint,
+        map: wallSet.map,
+        normalMap: wallSet.normalMap,
+        normalScale: new THREE.Vector2(
+          recipe.wallNormalScale * 0.5,
+          recipe.wallNormalScale * 0.5
+        ),
+        roughness: 0.92,
+        metalness: 0.0,
+      });
+      const northLunette = new THREE.Mesh(lunetteGeo, lunetteMat);
+      northLunette.position.set(0, 6.6, -ROOM_HALF_L - 0.03);
+      northLunette.receiveShadow = true;
+      const southLunette = new THREE.Mesh(lunetteGeo, lunetteMat);
+      southLunette.position.set(0, 6.6, ROOM_HALF_L + 0.03);
+      southLunette.rotation.y = Math.PI;
+      southLunette.receiveShadow = true;
+      cloned.add(northLunette, southLunette);
+      toDispose.push(lunetteGeo, lunetteMat);
+    }
+
+    materialsRef.current = boundMats;
+    setFloorPBR(floorSet);
+    setWalnutPBR(woodSet);
+    setRoomRoot(cloned);
+    onRoomReadyRef.current(room.id);
+
+    return () => {
+      materialsRef.current = [];
       toDispose.forEach((d) => d.dispose());
     };
-  }, [gl, room.id]);
+  }, [room.id, room.architectureStyle, recipe, loadedGLB, roomTextures]);
 
   // Swap Cycles UV2 lightmap smoothly when toggling Gündüz Turu / Gece Turu
   useEffect(() => {
+    const key = `${room.id}:${tourMode}`;
+    if (loadedLightmapKeyRef.current === key) return;
     let cancelled = false;
     loadLightmapKTX2(gl, `/models/lightmaps/room-${room.id}-${tourMode}.ktx2`)
       .then((newLm) => {
@@ -333,6 +398,7 @@ export function GalleryScene({
         }
         const prev = lightmapTexRef.current;
         lightmapTexRef.current = newLm;
+        loadedLightmapKeyRef.current = key;
         for (const m of materialsRef.current) {
           m.lightMap = newLm;
           m.lightMapIntensity = isNight ? 3.0 : 4.6;
@@ -346,6 +412,34 @@ export function GalleryScene({
       cancelled = true;
     };
   }, [gl, room.id, tourMode, isNight, invalidate]);
+
+  // Effect C: Preload the next room's Draco GLB and KTX2 textures silently once current room is ready
+  useEffect(() => {
+    if (!roomRoot || !nextRoom || nextRoom.id === room.id) return;
+    let cancelPreload: (() => void) | null = null;
+    let idleId: number | null = null;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const start = () => {
+      cancelPreload = preloadRoomAssets(gl, nextRoom, tourMode);
+    };
+    const timer = window.setTimeout(() => {
+      if (typeof win.requestIdleCallback === 'function') {
+        idleId = win.requestIdleCallback(start, { timeout: 1200 });
+      } else {
+        start();
+      }
+    }, 450);
+    return () => {
+      window.clearTimeout(timer);
+      if (idleId !== null && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleId);
+      }
+      cancelPreload?.();
+    };
+  }, [gl, room.id, roomRoot, nextRoom, tourMode]);
 
   // Bake static SpotLight shadows and settle demand frames cleanly after room geometry, textures, or viewport size updates
   useEffect(() => {
@@ -551,6 +645,9 @@ export function GalleryScene({
 
   return (
     <>
+      <Suspense fallback={null}>
+        <RoomGLBLoader roomId={room.id} url={roomGlbUrl} gl={gl} onLoaded={handleGLBLoaded} />
+      </Suspense>
       {/* Zero AmbientLight — warm bounce groundColor lifts downward-facing vaults alongside subtle cool sky fill */}
       <hemisphereLight
         args={['#dce8f8', isNight ? '#baa082' : '#e0d5c4', isNight ? 0.56 : 0.82]}

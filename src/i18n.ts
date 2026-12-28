@@ -116,6 +116,8 @@ export const UI_COPY = {
     nextRug: 'Sonraki Eser',
     footerRights: 'Tüm hakları saklıdır.',
     transitionEntering: 'Odaya Giriliyor',
+    loadingRoom: 'Oda Yükleniyor',
+    loadingAssets: 'Mimari & dokular hazırlanıyor',
   },
   en: {
     brandSub: 'Rug Art Gallery · Sirkeci',
@@ -231,6 +233,8 @@ export const UI_COPY = {
     nextRug: 'Next',
     footerRights: 'All rights reserved.',
     transitionEntering: 'Entering Chamber',
+    loadingRoom: 'Loading Chamber',
+    loadingAssets: 'Preparing architecture & textures',
   },
 } as const;
 
